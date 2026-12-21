@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile storing role and optional linked vendor storeId.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full display name",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["buyer", "vendor", "admin"],
+          "description": "Platform role controlling dashboard access"
+        },
+        "storeId": {
+          "type": "string",
+          "description": "Assigned store document ID for vendors, or null",
+          "maxLength": 128
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number for campus delivery",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "storeId", "phone", "createdAt"]
+    },
+    "Store": {
+      "title": "Store",
+      "description": "Verified or pending physical vendor storefront near campus.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Gadgets", "Cosmetics", "Services"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "isApproved": {
+          "type": "boolean"
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "bannerUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "slug",
+        "category",
+        "description",
+        "location",
+        "isApproved",
+        "isOpen",
+        "logoUrl",
+        "bannerUrl",
+        "createdAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product or service offered by a campus store.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "price": {
+          "type": "number",
+          "description": "Price in Nigerian Naira (NGN)"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Gadgets", "Cosmetics", "Services"]
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available quantity"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "storeId",
+        "storeName",
+        "name",
+        "description",
+        "price",
+        "category",
+        "stock",
+        "imageUrl",
+        "isAvailable",
+        "createdAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Multi-vendor campus order containing top-level storeIds array for vendor queries.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "buyerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "buyerPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 30
+        },
+        "items": {
+          "type": "array",
+          "description": "Order line items capped at 25 items per order"
+        },
+        "storeIds": {
+          "type": "array",
+          "description": "Unique store IDs referenced by this order for vendor array-contains queries"
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Grand total in Nigerian Naira (NGN)"
+        },
+        "deliveryOption": {
+          "type": "string",
+          "enum": ["pickup", "campus_delivery"]
+        },
+        "deliveryNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["paid_simulated", "pending"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "ready", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "buyerId",
+        "buyerName",
+        "buyerEmail",
+        "buyerPhone",
+        "items",
+        "storeIds",
+        "totalAmount",
+        "deliveryOption",
+        "deliveryNote",
+        "paymentStatus",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "User" },
+      "description": "Private user profiles storing RBAC role, optional vendor storeId, and contact phone."
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "Store" },
+      "description": "Physical campus-adjacent stores. Only approved stores are publicly browsable."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "Product" },
+      "description": "Catalog items offered by campus stores."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "Order" },
+      "description": "Multi-vendor customer orders indexed by buyerId and storeIds array."
+    }
+  }
+}

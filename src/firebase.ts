@@ -1,0 +1,152 @@
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
+import appletConfig from '../firebase-applet-config.json';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+// Resolve configuration from Vite env vars first, falling back to provisioned firebase-applet-config.json
+const resolvedConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || appletConfig?.apiKey || '',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || appletConfig?.authDomain || '',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || appletConfig?.projectId || '',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || appletConfig?.storageBucket || '',
+  messagingSenderId:
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || appletConfig?.messagingSenderId || '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || appletConfig?.appId || '',
+  firestoreDatabaseId:
+    import.meta.env.VITE_FIREBASE_DATABASE_ID || appletConfig?.firestoreDatabaseId || '',
+};
+
+export const firebaseConfigMissing = !resolvedConfig.apiKey || !resolvedConfig.projectId;
+
+let app: FirebaseApp | null = null;
+let authInstance: Auth | null = null;
+let dbInstance: Firestore | null = null;
+
+if (!firebaseConfigMissing) {
+  app = initializeApp(resolvedConfig);
+  authInstance = getAuth(app);
+  // Explicitly pass provisioned firestoreDatabaseId (never rely on default database)
+  dbInstance = resolvedConfig.firestoreDatabaseId
+    ? getFirestore(app, resolvedConfig.firestoreDatabaseId)
+    : getFirestore(app);
+}
+
+export const auth = authInstance as Auth;
+export const db = dbInstance as Firestore;
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const currentUser = authInstance?.currentUser ?? null;
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: currentUser?.uid ?? null,
+      email: currentUser?.email ?? null,
+      emailVerified: currentUser?.emailVerified ?? null,
+      isAnonymous: currentUser?.isAnonymous ?? null,
+      tenantId: currentUser?.tenantId ?? null,
+      providerInfo:
+        currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export function getFriendlyErrorMessage(error: unknown, fallback = 'Something went wrong.'): string {
+  if (!error) return fallback;
+  const raw = error instanceof Error ? error.message : String(error);
+
+  let parsedMessage = raw;
+  if (raw.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
+      if (parsed?.error) parsedMessage = parsed.error;
+    } catch {
+      // Ignore JSON parse errors and inspect raw string
+    }
+  }
+
+  const lower = parsedMessage.toLowerCase();
+  if (lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
+    return 'Permission denied for this action. Sign in with the required account role and try again.';
+  }
+  if (lower.includes('quota exceeded')) {
+    return 'Daily database quota reached. Quota resets daily at midnight Pacific.';
+  }
+  if (lower.includes('client is offline') || lower.includes('unavailable')) {
+    return 'Unable to reach the database right now. Check your connection and try again.';
+  }
+  if (lower.includes('auth/popup-closed-by-user')) {
+    return 'Sign-in popup was closed before completing.';
+  }
+  if (lower.includes('auth/popup-blocked')) {
+    return 'Sign-in popup was blocked by your browser. Please allow popups and retry.';
+  }
+  if (lower.includes('auth/operation-not-allowed')) {
+    return 'Email/Password sign-in is not enabled in Firebase Console. Use Google Sign-In instead, or enable Email/Password under Authentication > Sign-in method.';
+  }
+  if (lower.includes('auth/invalid-credential') || lower.includes('auth/wrong-password')) {
+    return 'Invalid email or password. Please check your details and try again.';
+  }
+  if (lower.includes('auth/email-already-in-use')) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (lower.includes('auth/weak-password')) {
+    return 'Password should be at least 6 characters long.';
+  }
+  if (lower.includes('auth/user-not-found')) {
+    return 'No account found for this email address.';
+  }
+  return parsedMessage || fallback;
+}
+
+// Startup connection check (read-only ping)
+async function testConnection() {
+  if (!dbInstance) return;
+  try {
+    await getDocFromServer(doc(dbInstance, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+void testConnection();
