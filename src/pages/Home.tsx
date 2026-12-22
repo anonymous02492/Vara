@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin, Search, ShieldCheck, Store as StoreIcon } from 'lucide-react';
+import { ArrowRight, MapPin, Search, ShieldCheck, Sparkles, Store as StoreIcon } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { SafeImage } from '../components/SafeImage';
@@ -10,11 +10,46 @@ import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from '../firebase';
 import { listApprovedStores, listProducts, seedSampleMarketplace } from '../services/db';
-import type { Product, Store, StoreCategory } from '../types';
+import type { Product, Store } from '../types';
 import { VARA_IMAGES } from '../utils/format';
 
-type CategoryFilter = 'All' | StoreCategory;
-const CATEGORIES: CategoryFilter[] = ['All', 'Gadgets', 'Cosmetics', 'Services'];
+type CategoryFilter =
+  | 'All'
+  | 'Gadgets'
+  | 'Skincare & Cosmetics'
+  | 'Services'
+  | 'Independent Sellers';
+
+const CATEGORIES: CategoryFilter[] = [
+  'All',
+  'Gadgets',
+  'Skincare & Cosmetics',
+  'Services',
+  'Independent Sellers',
+];
+
+function matchesCategoryFilter(
+  category: string,
+  filter: CategoryFilter,
+  textBlob = ''
+): boolean {
+  if (filter === 'All') return true;
+  if (filter === 'Gadgets') return category === 'Gadgets';
+  if (filter === 'Skincare & Cosmetics') return category === 'Cosmetics';
+  if (filter === 'Services') return category === 'Services';
+  if (filter === 'Independent Sellers') {
+    const lower = textBlob.toLowerCase();
+    return (
+      category === 'Services' ||
+      lower.includes('independent') ||
+      lower.includes('solo') ||
+      lower.includes('studio') ||
+      lower.includes('freelance') ||
+      lower.includes('on-demand')
+    );
+  }
+  return true;
+}
 
 interface HomeProps {
   searchQuery: string;
@@ -31,6 +66,8 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
   const [stores, setStores] = useState<Store[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(!firebaseConfigMissing);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [seeding, setSeeding] = useState(false);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('All');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -44,6 +81,7 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
     let cancelled = false;
     async function loadMarketplace() {
       setLoading(true);
+      setLoadError(null);
       try {
         const [approvedStores, allProducts] = await Promise.all([
           listApprovedStores(),
@@ -51,13 +89,14 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
         ]);
         if (!cancelled) {
           setStores(approvedStores);
-          // Only show products belonging to currently approved stores
           const approvedIds = new Set(approvedStores.map((s) => s.id));
           setProducts(allProducts.filter((p) => approvedIds.has(p.storeId)));
         }
       } catch (error) {
         if (!cancelled) {
-          showToast(getFriendlyErrorMessage(error, 'Could not load marketplace catalog.'), 'error');
+          const msg = getFriendlyErrorMessage(error, 'Could not load marketplace catalog.');
+          setLoadError(msg);
+          showToast(msg, 'error');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -68,35 +107,35 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
     return () => {
       cancelled = true;
     };
-  }, [refreshTick, showToast]);
+  }, [refreshTick, retryTick, showToast]);
 
   const filteredStores = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return stores.filter((store) => {
-      const matchesCat = activeCategory === 'All' || store.category === activeCategory;
+      const textBlob = `${store.name} ${store.description} ${store.location}`;
+      const matchesCat = matchesCategoryFilter(store.category, activeCategory, textBlob);
       const matchesQuery =
         !q ||
-        store.name.toLowerCase().includes(q) ||
-        store.category.toLowerCase().includes(q) ||
-        store.location.toLowerCase().includes(q) ||
-        store.description.toLowerCase().includes(q);
+        textBlob.toLowerCase().includes(q) ||
+        store.category.toLowerCase().includes(q);
       return matchesCat && matchesQuery;
     });
   }, [stores, activeCategory, searchQuery]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const storeMap = new Map(stores.map((s) => [s.id, s]));
     return products.filter((product) => {
-      const matchesCat = activeCategory === 'All' || product.category === activeCategory;
+      const parentStore = storeMap.get(product.storeId);
+      const textBlob = `${product.name} ${product.description} ${product.storeName} ${parentStore?.description || ''} ${parentStore?.location || ''}`;
+      const matchesCat = matchesCategoryFilter(product.category, activeCategory, textBlob);
       const matchesQuery =
         !q ||
-        product.name.toLowerCase().includes(q) ||
-        product.storeName.toLowerCase().includes(q) ||
-        product.category.toLowerCase().includes(q) ||
-        product.description.toLowerCase().includes(q);
+        textBlob.toLowerCase().includes(q) ||
+        product.category.toLowerCase().includes(q);
       return matchesCat && matchesQuery;
     });
-  }, [products, activeCategory, searchQuery]);
+  }, [products, stores, activeCategory, searchQuery]);
 
   const handleQuickAdd = (product: Product) => {
     addItem(product, 1);
@@ -111,17 +150,17 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
 
   const handleInlineSeed = async () => {
     if (!user) {
-      showToast('Please sign in first to seed the campus catalog.', 'error');
+      showToast('Please sign in first to seed sample sellers and listings.', 'error');
       return;
     }
     setSeeding(true);
     try {
       const res = await seedSampleMarketplace({
         uid: user.uid,
-        name: profile?.name || user.displayName || 'Campus User',
+        name: profile?.name || user.displayName || 'Vara Member',
         email: user.email || '',
       });
-      showToast(`Seeded ${res.stores} stores and ${res.products} products.`, 'success');
+      showToast(`Seeded ${res.stores} sellers and ${res.products} listings.`, 'success');
       onDataSeeded?.();
     } catch (error) {
       showToast(getFriendlyErrorMessage(error, 'Failed to seed catalog.'), 'error');
@@ -131,62 +170,59 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
   };
 
   return (
-    <main className="pb-24 md:pb-16">
-      {/* Editorial Hero Section */}
-      <section className="border-b border-slate-200 bg-slate-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 lg:py-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs font-semibold text-emerald-700 tracking-wide">
-                Verified campus marketplace
-              </p>
+    <main className="pb-28 md:pb-24">
+      {/* Compact High-Contrast Hero — keeps search, filters & listings above the fold */}
+      <section className="border-b-[1.5px] border-[#0D0D0D] bg-[#0D0D0D] text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="lg:col-span-7">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#C8FF00] text-[#0D0D0D] text-xs font-extrabold rounded-md">
+                <ShieldCheck className="w-3.5 h-3.5 stroke-[2.4]" />
+                <span>Verified marketplace</span>
+              </div>
+
               <h1
-                className="mt-3 text-[clamp(2rem,3.8vw,3.25rem)] font-bold text-slate-900 tracking-tight leading-[1.08]"
+                className="mt-3 text-[clamp(2rem,4vw,3.15rem)] font-extrabold tracking-[-0.035em] leading-[1.04] text-white"
                 style={{ textWrap: 'balance' }}
               >
-                Trusted physical stores near campus, delivered to your hall.
+                Find it. Trust it. Own it.
               </h1>
-              <p className="mt-4 text-base text-slate-600 leading-relaxed max-w-xl">
-                Shop tested gadgets, authentic skincare, and same-day academic services from
-                approved local vendors. Pay once in Naira with free counter pickup or flat-rate
-                campus delivery.
+
+              <p className="mt-2.5 text-sm sm:text-base text-[#D4D4D4] leading-relaxed max-w-xl">
+                Shop products, book services, and buy directly from verified stores and independent
+                sellers—all in one place.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center gap-3">
                 <a
                   href="#catalog"
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-emerald-700 transition-colors"
+                  className="vara-btn-accent inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold rounded-lg"
                 >
-                  <span>Browse Catalog</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>Explore Marketplace</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                 </a>
                 <a
-                  href="#stores"
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
+                  href="#sellers"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-transparent border-[1.5px] border-white/40 rounded-lg hover:border-[#C8FF00] hover:text-[#C8FF00] transition-colors"
                 >
-                  <span>Explore Stores</span>
+                  <span>Browse Sellers</span>
                 </a>
               </div>
 
-              {/* Trust Strip */}
-              <div className="mt-8 pt-6 border-t border-slate-200 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                  <span>Admin-approved stores</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-slate-500" />
-                  <span>Pickup at Main Gate & Union</span>
-                </span>
-                <span className="font-mono text-slate-700">₦1,000 flat campus delivery</span>
+              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-[#A3A3A3]">
+                <span>Verified sellers & pros</span>
+                <span aria-hidden="true" className="text-[#C8FF00]">·</span>
+                <span>Products & services</span>
+                <span aria-hidden="true" className="text-[#C8FF00]">·</span>
+                <span>Direct Naira checkout</span>
               </div>
             </div>
 
-            <div className="lg:col-span-6">
-              <div className="relative h-64 sm:h-80 lg:h-full min-h-[280px] rounded-xl overflow-hidden border border-slate-200 bg-slate-200">
+            <div className="hidden lg:block lg:col-span-5">
+              <div className="relative h-52 rounded-xl overflow-hidden border-[1.5px] border-[#C8FF00] bg-[#1F1F1F]">
                 <SafeImage
                   src={VARA_IMAGES.hero}
-                  alt="Curated modern campus essentials including headphones, laptop, power bank, skincare, and notebook"
+                  alt="Curated essentials from verified sellers including headphones, laptop, power bank, and skincare"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -195,94 +231,115 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
         </div>
       </section>
 
-      {/* Search (Mobile/Tablet) & Category Filter Toolbar */}
-      <section id="stores" className="max-w-7xl mx-auto px-4 sm:px-6 pt-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-          {/* Interactive Category Segmented Filter */}
-          <div
-            className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto"
-            role="tablist"
-            aria-label="Filter by category"
-          >
-            {CATEGORIES.map((category) => {
-              const active = activeCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveCategory(category)}
-                  className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {category}
-                </button>
-              );
-            })}
-          </div>
-
+      {/* Search & Bold Category Filter Bar (Immediately above the fold!) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6">
+        <div className="flex flex-col gap-3 pb-5 border-b-[1.5px] border-[#0D0D0D]/15">
           {/* Mobile/Tablet Search Input */}
-          <div className="relative lg:hidden w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative lg:hidden w-full">
+            <Search className="w-4 h-4 text-[#0D0D0D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search products or stores..."
-              aria-label="Search products or stores"
-              className="w-full h-10 pl-9 pr-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none"
+              placeholder="Search products, services, or sellers..."
+              aria-label="Search products, services, or sellers"
+              className="w-full h-11 pl-10 pr-4 text-sm font-semibold bg-white border-[1.5px] border-[#0D0D0D] shadow-[2px_2px_0px_#0D0D0D] rounded-lg text-[#0D0D0D] placeholder:text-[#737373] focus:outline-none"
             />
           </div>
 
-          <p className="hidden lg:block text-xs text-slate-500 tabular-nums">
-            Showing {filteredStores.length} {filteredStores.length === 1 ? 'store' : 'stores'} ·{' '}
-            {filteredProducts.length} {filteredProducts.length === 1 ? 'item' : 'items'}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Bold Interactive Category Filter Chips */}
+            <div
+              className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1"
+              role="tablist"
+              aria-label="Filter by category"
+            >
+              {CATEGORIES.map((category) => {
+                const active = activeCategory === category;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveCategory(category)}
+                    className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg border-[1.5px] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D] shadow-[2px_2px_0px_#0D0D0D]'
+                        : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
+                    }`}
+                  >
+                    {category}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="hidden lg:block text-xs font-bold text-[#525252] tabular-nums">
+              {filteredStores.length} {filteredStores.length === 1 ? 'seller' : 'sellers'} ·{' '}
+              {filteredProducts.length} {filteredProducts.length === 1 ? 'listing' : 'listings'}
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* Featured Verified Stores */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-10">
-        <div className="flex items-end justify-between gap-4 mb-6">
+      {/* Featured Verified Sellers */}
+      <section id="sellers" className="max-w-7xl mx-auto px-4 sm:px-6 pt-7">
+        <div className="flex items-end justify-between gap-4 mb-5">
           <div>
-            <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
-              Featured Verified Stores
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#0D0D0D] tracking-tight">
+              Verified Sellers & Studios
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Physical campus-adjacent merchants reviewed and approved by Project Vara.
+            <p className="mt-0.5 text-sm text-[#525252]">
+              Stores, service pros, and independent merchants vetted for quality.
             </p>
           </div>
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="border border-slate-200 rounded-lg overflow-hidden">
-                <div className="aspect-[16/9] bg-slate-100 animate-pulse" />
+              <div
+                key={n}
+                className="bg-white border-[1.5px] border-[#0D0D0D]/20 rounded-xl overflow-hidden"
+              >
+                <div className="aspect-[16/9] bg-[#EAE6DC] animate-pulse" />
                 <div className="p-5 space-y-3">
-                  <div className="h-5 w-40 bg-slate-100 rounded animate-pulse" />
-                  <div className="h-4 w-full bg-slate-100 rounded animate-pulse" />
-                  <div className="h-4 w-2/3 bg-slate-100 rounded animate-pulse" />
+                  <div className="h-5 w-40 bg-[#EAE6DC] rounded animate-pulse" />
+                  <div className="h-4 w-full bg-[#EAE6DC] rounded animate-pulse" />
+                  <div className="h-4 w-2/3 bg-[#EAE6DC] rounded animate-pulse" />
                 </div>
               </div>
             ))}
           </div>
-        ) : filteredStores.length === 0 ? (
-          <div className="border border-slate-200 rounded-xl bg-slate-50 px-6 py-12 text-center">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-white border border-slate-200 text-slate-400 mb-4">
-              <StoreIcon className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-semibold text-slate-900">
-              {stores.length === 0 ? 'No verified stores published yet' : 'No matching stores found'}
+        ) : loadError ? (
+          <div className="border-[1.5px] border-[#0D0D0D] shadow-[4px_4px_0px_#0D0D0D] rounded-xl bg-white px-6 py-10 text-center">
+            <h3 className="text-lg font-extrabold text-[#0D0D0D]">
+              Unable to reach the database
             </h3>
-            <p className="mt-1.5 text-sm text-slate-500 max-w-md mx-auto">
+            <p className="mt-1.5 text-sm text-[#525252] max-w-md mx-auto">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => setRetryTick((n) => n + 1)}
+              className="vara-btn-accent mt-5 px-5 py-2.5 text-sm font-extrabold rounded-lg cursor-pointer"
+            >
+              Retry Connection
+            </button>
+          </div>
+        ) : filteredStores.length === 0 ? (
+          <div className="border-[1.5px] border-[#0D0D0D] shadow-[4px_4px_0px_#0D0D0D] rounded-xl bg-white px-6 py-10 text-center">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] text-[#0D0D0D] mb-4">
+              {stores.length === 0 ? <Sparkles className="w-6 h-6" /> : <StoreIcon className="w-6 h-6" />}
+            </div>
+            <h3 className="text-lg font-extrabold text-[#0D0D0D]">
               {stores.length === 0
-                ? 'Sign in and seed the 3 sample campus stores using Dev Tools below (or the button here) to populate the marketplace.'
-                : 'Try clearing your search filter or switching categories.'}
+                ? 'No verified sellers or services yet'
+                : 'No matching sellers found'}
+            </h3>
+            <p className="mt-1.5 text-sm text-[#525252] max-w-md mx-auto">
+              {stores.length === 0
+                ? 'Seed the sample marketplace with 3 verified sellers and 12 products & services to explore every flow right away.'
+                : 'Try clearing your search term or selecting another category chip.'}
             </p>
             {stores.length === 0 ? (
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -291,16 +348,17 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
                     type="button"
                     onClick={handleInlineSeed}
                     disabled={seeding}
-                    className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 disabled:opacity-60 cursor-pointer"
+                    className="vara-btn-accent px-5 py-2.5 text-sm font-extrabold rounded-lg disabled:opacity-60 cursor-pointer"
                   >
-                    {seeding ? 'Seeding...' : 'Seed 3 Sample Stores & 12 Products'}
+                    {seeding ? 'Seeding...' : 'Seed 3 Verified Sellers & 12 Listings'}
                   </button>
                 ) : (
                   <Link
                     to="/auth"
-                    className="px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800"
+                    className="vara-btn-accent inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold rounded-lg"
                   >
-                    Sign In to Seed Data
+                    <span>Sign In to Seed Data</span>
+                    <ArrowRight className="w-4 h-4" />
                   </Link>
                 )}
               </div>
@@ -311,45 +369,47 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
                   setActiveCategory('All');
                   onSearchChange('');
                 }}
-                className="mt-5 px-4 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="mt-5 px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#C8FF00] cursor-pointer"
               >
                 Reset Filters
               </button>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {filteredStores.map((store) => (
               <Link
                 key={store.id}
                 to={`/store/${store.id}`}
-                className="group flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300"
+                className="vara-card group flex flex-col rounded-xl overflow-hidden"
               >
-                <div className="relative aspect-[16/9] bg-slate-100 overflow-hidden">
+                <div className="relative aspect-[16/9] bg-[#EAE6DC] border-b-[1.5px] border-[#0D0D0D] overflow-hidden">
                   <SafeImage
                     src={store.bannerUrl}
                     alt={`${store.name} storefront`}
                     fallbackLabel={store.name}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 </div>
-                <div className="p-5 flex flex-col flex-1">
+                <div className="p-5 flex flex-col flex-1 bg-white">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-emerald-700">{store.category}</span>
+                    <span className="text-xs font-extrabold text-[#0D0D0D]">
+                      {store.category === 'Cosmetics' ? 'Skincare & Cosmetics' : store.category}
+                    </span>
                     <StatusBadge status={store.isOpen ? 'open' : 'closed'} />
                   </div>
-                  <h3 className="mt-2 text-lg font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                  <h3 className="mt-2 text-lg font-extrabold text-[#0D0D0D] group-hover:underline decoration-2 underline-offset-2">
                     {store.name}
                   </h3>
-                  <p className="mt-1.5 text-sm text-slate-600 line-clamp-2 flex-1">
+                  <p className="mt-1.5 text-sm text-[#525252] line-clamp-2 flex-1">
                     {store.description}
                   </p>
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1 truncate">
-                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <div className="mt-4 pt-3 border-t border-[#0D0D0D]/15 flex items-center justify-between text-xs text-[#525252]">
+                    <span className="inline-flex items-center gap-1 truncate font-medium">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-[#0D0D0D]" />
                       <span className="truncate">{store.location}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 font-medium text-slate-900 shrink-0 ml-2">
+                    <span className="inline-flex items-center gap-1 font-extrabold text-[#0D0D0D] shrink-0 ml-2">
                       Visit
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
@@ -361,37 +421,46 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
         )}
       </section>
 
-      {/* Popular Products Grid */}
-      <section id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 pt-14">
-        <div className="flex items-end justify-between gap-4 mb-6">
+      {/* Featured Products & Services Grid */}
+      <section id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 pt-12">
+        <div className="flex items-end justify-between gap-4 mb-5">
           <div>
-            <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
-              Popular Products & Services
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#0D0D0D] tracking-tight">
+              Featured Products & Services
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Combine items from multiple stores into a single checkout.
+            <p className="mt-0.5 text-sm text-[#525252]">
+              Mix items from multiple sellers in one seamless Naira checkout.
             </p>
           </div>
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="border border-slate-200 rounded-lg overflow-hidden">
-                <div className="aspect-[4/3] bg-slate-100 animate-pulse" />
+              <div
+                key={n}
+                className="bg-white border-[1.5px] border-[#0D0D0D]/20 rounded-xl overflow-hidden"
+              >
+                <div className="aspect-[4/3] bg-[#EAE6DC] animate-pulse" />
                 <div className="p-4 space-y-3">
-                  <div className="h-3 w-24 bg-slate-100 rounded animate-pulse" />
-                  <div className="h-4 w-full bg-slate-100 rounded animate-pulse" />
-                  <div className="h-5 w-20 bg-slate-100 rounded animate-pulse" />
+                  <div className="h-3 w-24 bg-[#EAE6DC] rounded animate-pulse" />
+                  <div className="h-4 w-full bg-[#EAE6DC] rounded animate-pulse" />
+                  <div className="h-5 w-20 bg-[#EAE6DC] rounded animate-pulse" />
                 </div>
               </div>
             ))}
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="border border-slate-200 rounded-xl bg-slate-50 px-6 py-12 text-center">
-            <p className="text-base font-semibold text-slate-900">No products match your search</p>
-            <p className="mt-1 text-sm text-slate-500">
-              Try a different keyword or select another category tab.
+          <div className="border-[1.5px] border-[#0D0D0D] rounded-xl bg-white px-6 py-10 text-center">
+            <p className="text-base font-extrabold text-[#0D0D0D]">
+              {products.length === 0
+                ? 'No listings available yet'
+                : 'No listings match your filter'}
+            </p>
+            <p className="mt-1 text-sm text-[#525252]">
+              {products.length === 0
+                ? 'Seed the sample sellers above to load 12 curated products and services.'
+                : 'Try a different keyword or select another category chip.'}
             </p>
             {(searchQuery || activeCategory !== 'All') && (
               <button
@@ -400,14 +469,14 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
                   setActiveCategory('All');
                   onSearchChange('');
                 }}
-                className="mt-4 px-4 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="mt-4 px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] rounded-lg cursor-pointer"
               >
-                Show All Products
+                Show All Listings
               </button>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}

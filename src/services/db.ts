@@ -75,7 +75,7 @@ export async function createUserProfile(input: {
   const isBootstrappedAdmin = input.email.toLowerCase() === 'iadebiyi92@gmail.com';
   const payload = {
     uid: input.uid,
-    name: (input.name || 'Campus Shopper').trim().slice(0, 120),
+    name: (input.name || 'Vara Member').trim().slice(0, 120),
     email: input.email.trim().slice(0, 200),
     role: (isBootstrappedAdmin ? 'admin' : input.role || 'buyer') as UserRole,
     storeId: input.storeId ?? null,

@@ -1,6 +1,12 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import appletConfig from '../firebase-applet-config.json';
 
 export enum OperationType {
@@ -49,12 +55,23 @@ let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
 
 if (!firebaseConfigMissing) {
-  app = initializeApp(resolvedConfig);
+  app = getApps().length > 0 ? getApp() : initializeApp(resolvedConfig);
   authInstance = getAuth(app);
-  // Explicitly pass provisioned firestoreDatabaseId (never rely on default database)
-  dbInstance = resolvedConfig.firestoreDatabaseId
-    ? getFirestore(app, resolvedConfig.firestoreDatabaseId)
-    : getFirestore(app);
+  const databaseId = resolvedConfig.firestoreDatabaseId || undefined;
+  try {
+    // Force HTTPS long-polling so Firestore stays connected reliably inside iframe/proxy sandboxes
+    dbInstance = initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+        ignoreUndefinedProperties: true,
+      },
+      databaseId
+    );
+  } catch {
+    // Fallback if Firestore was already initialized for this app instance
+    dbInstance = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+  }
 }
 
 export const auth = authInstance as Auth;
@@ -144,7 +161,9 @@ async function testConnection() {
     await getDocFromServer(doc(dbInstance, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      console.warn(
+        'Firestore is temporarily unreachable. Retrying automatically when connectivity resumes.'
+      );
     }
   }
 }

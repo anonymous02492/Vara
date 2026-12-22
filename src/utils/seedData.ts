@@ -9,8 +9,8 @@ export const SEED_STORES: Omit<Store, 'createdAt'>[] = [
     slug: 'circuit-lab-hub',
     category: 'Gadgets',
     description:
-      'Verified campus tech store supplying noise-cancelling audio, fast chargers, laptop sleeves, and high-capacity power banks tested before pickup.',
-    location: 'Main Gate Arcade, Shop 4B',
+      'Verified electronics seller offering noise-cancelling audio, fast chargers, laptop accessories, and high-capacity power banks tested before dispatch.',
+    location: 'Main Arcade, Shop 4B · Delivery Nationwide',
     isApproved: true,
     isOpen: true,
     logoUrl: VARA_IMAGES.techAudio,
@@ -23,8 +23,8 @@ export const SEED_STORES: Omit<Store, 'createdAt'>[] = [
     slug: 'aura-apothecary',
     category: 'Cosmetics',
     description:
-      'Authentic dermatologist-trusted skincare, daily SPF protection, botanical body care, and everyday grooming essentials sourced directly from authorized distributors.',
-    location: 'Faculty of Science Walkway, Block C2',
+      'Authentic dermatologist-trusted skincare, daily SPF protection, botanical body care, and everyday grooming essentials sourced from authorized distributors.',
+    location: 'Block C2 · Pickup & Dispatch Available',
     isApproved: true,
     isOpen: true,
     logoUrl: VARA_IMAGES.skincareKit,
@@ -37,8 +37,8 @@ export const SEED_STORES: Omit<Store, 'createdAt'>[] = [
     slug: 'folio-and-fix-studio',
     category: 'Services',
     description:
-      'Same-day thesis printing and spiral binding, laptop tune-ups, passport portraits, and studio headshot bookings for students and campus staff.',
-    location: 'Student Union Annex, Suite 12',
+      'Independent studio & solo pros offering same-day document printing, hardcover binding, laptop tune-ups, and professional headshot sessions.',
+    location: 'Independent Studio · On-Demand & Walk-in',
     isApproved: true,
     isOpen: true,
     logoUrl: VARA_IMAGES.servicesBanner,
@@ -54,7 +54,7 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     storeName: 'Circuit Lab Hub',
     name: 'SoundCore ANC Wireless Earbuds',
     description:
-      'Active noise cancellation built for noisy lecture halls and hostel study sessions. 32-hour total battery life with USB-C fast charge.',
+      'Active noise cancellation built for focused work, commuting, and calls. 32-hour total battery life with USB-C fast charge.',
     price: 42000,
     category: 'Gadgets',
     stock: 14,
@@ -80,7 +80,7 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     storeName: 'Circuit Lab Hub',
     name: 'Braided 100W USB-C Cable (2m)',
     description:
-      'Reinforced nylon braided charging and data cable tested for 15,000 bends. Supports MacBook, Windows USB-C laptops, and Android fast charge.',
+      'Reinforced nylon braided charging and data cable tested for 15,000 bends. Supports USB-C laptops, tablets, and Android fast charge.',
     price: 6500,
     category: 'Gadgets',
     stock: 40,
@@ -93,7 +93,7 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     storeName: 'Circuit Lab Hub',
     name: 'Aluminum Foldable Laptop Stand',
     description:
-      'Ergonomic 6-level adjustable stand that keeps laptops cool during long coding labs and exam revision. Fits 11" to 16" notebooks.',
+      'Ergonomic 6-level adjustable stand that improves airflow during long desk sessions. Fits 11" to 16" notebooks.',
     price: 15000,
     category: 'Gadgets',
     stock: 11,
@@ -120,7 +120,7 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     storeName: 'Aura Apothecary',
     name: 'Invisible Daily Sunscreen SPF 50',
     description:
-      'Zero white-cast broad-spectrum sunscreen tailored for melanin-rich skin. Water-resistant and ideal for morning campus walks.',
+      'Zero white-cast broad-spectrum sunscreen tailored for melanin-rich skin. Water-resistant and ideal for everyday wear.',
     price: 14000,
     category: 'Cosmetics',
     stock: 25,
@@ -153,12 +153,12 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     imageUrl: VARA_IMAGES.cosmeticsBanner,
     isAvailable: true,
   },
-  // Campus Services (4 products)
+  // Services (4 offerings)
   {
     id: 'prod-srv-01',
     storeId: 'store-services',
     storeName: 'Folio & Fix Studio',
-    name: 'Hardcover Thesis Printing & Binding',
+    name: 'Hardcover Printing & Binding',
     description:
       'Up to 120 crisp double-sided color pages with gold-embossed navy or black hardcover binding. Ready within 4 hours.',
     price: 18500,
@@ -184,7 +184,7 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     id: 'prod-srv-03',
     storeId: 'store-services',
     storeName: 'Folio & Fix Studio',
-    name: 'Express CV & LinkedIn Headshot Session',
+    name: 'Express Portrait & Headshot Session',
     description:
       '20-minute studio portrait session with neutral backdrop lighting plus 3 retouched high-resolution digital portraits delivered same day.',
     price: 10000,
@@ -197,9 +197,9 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     id: 'prod-srv-04',
     storeId: 'store-services',
     storeName: 'Folio & Fix Studio',
-    name: 'Bulk Course Pack Spiral Binding (Set of 5)',
+    name: 'Bulk Document Spiral Binding (Set of 5)',
     description:
-      'Print and spiral-bind 5 lecture handouts (up to 60 monochrome pages each) with clear frosted covers for hostel pickup.',
+      'Print and spiral-bind 5 booklets (up to 60 monochrome pages each) with clear frosted covers ready for pickup or dispatch.',
     price: 7500,
     category: 'Services',
     stock: 45,
@@ -214,7 +214,7 @@ export function buildSeedOrders(buyerUid: string, buyerName: string, buyerEmail:
       id: 'order-seed-01',
       buyerId: buyerUid,
       buyerName: buyerName || 'Chidi Okafor',
-      buyerEmail: buyerEmail || 'chidi.okafor@campus.edu.ng',
+      buyerEmail: buyerEmail || 'chidi.okafor@example.com',
       buyerPhone: '0803 412 8890',
       items: [
         {
@@ -239,7 +239,7 @@ export function buildSeedOrders(buyerUid: string, buyerName: string, buyerEmail:
       storeIds: ['store-gadgets', 'store-cosmetics'],
       totalAmount: 56000,
       deliveryOption: 'campus_delivery',
-      deliveryNote: 'Moremi Hall, Room 214 — call on arrival at gate.',
+      deliveryNote: 'Apartment 4B, Admiralty Way — call on arrival.',
       paymentStatus: 'paid_simulated',
       status: 'pending',
     },
@@ -247,14 +247,14 @@ export function buildSeedOrders(buyerUid: string, buyerName: string, buyerEmail:
       id: 'order-seed-02',
       buyerId: buyerUid,
       buyerName: buyerName || 'Amina Bello',
-      buyerEmail: buyerEmail || 'amina.bello@campus.edu.ng',
+      buyerEmail: buyerEmail || 'amina.bello@example.com',
       buyerPhone: '0814 902 3311',
       items: [
         {
           productId: 'prod-srv-01',
           storeId: 'store-services',
           storeName: 'Folio & Fix Studio',
-          name: 'Hardcover Thesis Printing & Binding',
+          name: 'Hardcover Printing & Binding',
           price: 18500,
           quantity: 1,
           imageUrl: VARA_IMAGES.servicesBanner,
@@ -263,7 +263,7 @@ export function buildSeedOrders(buyerUid: string, buyerName: string, buyerEmail:
       storeIds: ['store-services'],
       totalAmount: 18500,
       deliveryOption: 'pickup',
-      deliveryNote: 'Picking up after 2:00 PM seminar.',
+      deliveryNote: 'Picking up after 2:00 PM.',
       paymentStatus: 'paid_simulated',
       status: 'ready',
     },
@@ -271,7 +271,7 @@ export function buildSeedOrders(buyerUid: string, buyerName: string, buyerEmail:
       id: 'order-seed-03',
       buyerId: buyerUid,
       buyerName: buyerName || 'Tobi Adeyemi',
-      buyerEmail: buyerEmail || 'tobi.adeyemi@campus.edu.ng',
+      buyerEmail: buyerEmail || 'tobi.adeyemi@example.com',
       buyerPhone: '0706 118 4420',
       items: [
         {
@@ -287,7 +287,7 @@ export function buildSeedOrders(buyerUid: string, buyerName: string, buyerEmail:
       storeIds: ['store-gadgets'],
       totalAmount: 13000,
       deliveryOption: 'pickup',
-      deliveryNote: 'Main Gate Arcade counter pickup.',
+      deliveryNote: 'Counter pickup.',
       paymentStatus: 'paid_simulated',
       status: 'completed',
     },

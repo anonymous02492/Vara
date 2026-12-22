@@ -35,8 +35,8 @@ const IMAGE_PRESETS = [
   { label: 'Gadgets Shelf', url: VARA_IMAGES.gadgetsBanner },
   { label: 'Skincare Kit', url: VARA_IMAGES.skincareKit },
   { label: 'Cosmetics Shelf', url: VARA_IMAGES.cosmeticsBanner },
-  { label: 'Campus Services Studio', url: VARA_IMAGES.servicesBanner },
-  { label: 'Campus Essentials', url: VARA_IMAGES.hero },
+  { label: 'Studio & Services', url: VARA_IMAGES.servicesBanner },
+  { label: 'Curated Essentials', url: VARA_IMAGES.hero },
 ];
 
 export function VendorDashboard() {
@@ -75,7 +75,7 @@ export function VendorDashboard() {
       setProducts(storeProducts);
       setOrders(storeOrders);
     } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Could not load vendor dashboard.'), 'error');
+      showToast(getFriendlyErrorMessage(error, 'Could not load seller dashboard.'), 'error');
     } finally {
       setLoading(false);
     }
@@ -134,7 +134,7 @@ export function VendorDashboard() {
     const numericStock = Math.round(Number(form.stock));
 
     if (form.name.trim().length < 2) {
-      showToast('Product name must be at least 2 characters.', 'error');
+      showToast('Listing name must be at least 2 characters.', 'error');
       return;
     }
     if (form.description.trim().length < 5) {
@@ -163,11 +163,11 @@ export function VendorDashboard() {
           imageUrl: form.imageUrl,
           isAvailable: form.isAvailable,
         });
-        showToast('Product updated.', 'success');
+        showToast('Listing updated.', 'success');
       } else {
         await createProduct({
           storeId: activeStoreId,
-          storeName: store?.name || 'Campus Store',
+          storeName: store?.name || 'Verified Seller',
           name: form.name,
           description: form.description,
           price: numericPrice,
@@ -176,12 +176,12 @@ export function VendorDashboard() {
           imageUrl: form.imageUrl,
           isAvailable: form.isAvailable,
         });
-        showToast('Product added to catalog.', 'success');
+        showToast('Listing added.', 'success');
       }
       setModalOpen(false);
       await refreshData();
     } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Failed to save product.'), 'error');
+      showToast(getFriendlyErrorMessage(error, 'Failed to save listing.'), 'error');
     } finally {
       setSaving(false);
     }
@@ -193,7 +193,7 @@ export function VendorDashboard() {
       setProducts((prev) => prev.filter((p) => p.id !== product.id));
       showToast(`Deleted "${product.name}".`, 'success');
     } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Failed to delete product.'), 'error');
+      showToast(getFriendlyErrorMessage(error, 'Failed to delete listing.'), 'error');
     }
   };
 
@@ -215,25 +215,27 @@ export function VendorDashboard() {
     try {
       await toggleStoreOpen(store.id, nextOpen);
       setStore({ ...store, isOpen: nextOpen });
-      showToast(`Store is now ${nextOpen ? 'open' : 'closed'}.`, 'success');
+      showToast(`Seller status updated to ${nextOpen ? 'open' : 'closed'}.`, 'success');
     } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Could not update store hours.'), 'error');
+      showToast(getFriendlyErrorMessage(error, 'Could not update status.'), 'error');
     }
   };
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-24 md:pb-16">
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-28 md:pb-24">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-slate-200">
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b-[1.5px] border-[#0D0D0D]/15">
         <div>
-          <p className="text-xs font-semibold text-emerald-700">Vendor Portal</p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            {store?.name || 'Vendor Dashboard'}
+          <p className="inline-block px-2 py-0.5 bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] text-[11px] font-extrabold text-[#0D0D0D] rounded">
+            Vendor Portal
+          </p>
+          <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-[#0D0D0D] tracking-tight">
+            {store?.name || 'Seller Dashboard'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#525252]">
             {store
-              ? `${store.category} · ${store.location}`
-              : `Managing store ID: ${activeStoreId}`}
+              ? `${store.category === 'Cosmetics' ? 'Skincare & Cosmetics' : store.category} · ${store.location}`
+              : `Managing seller ID: ${activeStoreId}`}
           </p>
         </div>
 
@@ -242,64 +244,68 @@ export function VendorDashboard() {
             <button
               type="button"
               onClick={handleToggleOpen}
-              className="px-3.5 py-2 text-xs sm:text-sm font-medium border border-slate-300 bg-white rounded-lg hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-2 text-xs sm:text-sm font-bold border-[1.5px] border-[#0D0D0D] bg-white rounded-lg hover:bg-[#EAE6DC] cursor-pointer"
             >
-              {store.isOpen ? 'Mark Store Closed' : 'Mark Store Open'}
+              {store.isOpen ? 'Set Closed' : 'Set Open'}
             </button>
           )}
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer"
+            className="vara-btn-accent inline-flex items-center gap-2 px-4 py-2 text-sm font-extrabold rounded-lg cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>Add Product</span>
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>Add Listing</span>
           </button>
         </div>
       </div>
 
       {/* Overview Stats */}
       <section className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-5 bg-white border border-slate-200 rounded-xl">
-          <p className="text-xs font-medium text-slate-500">Store Orders</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+        <div className="vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl p-5">
+          <p className="text-xs font-bold text-[#525252]">Total Orders</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0D0D0D] tabular-nums">
             {metrics.totalOrders}
           </p>
         </div>
-        <div className="p-5 bg-white border border-slate-200 rounded-xl">
-          <p className="text-xs font-medium text-slate-500">Pending Fulfillment</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-amber-700 tabular-nums">
+        <div className="vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl p-5">
+          <p className="text-xs font-bold text-[#525252]">Pending Fulfillment</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0D0D0D] tabular-nums">
             {metrics.pendingOrders}
           </p>
         </div>
-        <div className="p-5 bg-white border border-slate-200 rounded-xl">
-          <p className="text-xs font-medium text-slate-500">Simulated Store Revenue</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700 tabular-nums">
+        <div className="bg-[#0D0D0D] text-white border-[1.5px] border-[#0D0D0D] shadow-[3px_3px_0px_#C8FF00] rounded-xl p-5">
+          <p className="text-xs font-bold text-[#D4D4D4]">Simulated Revenue</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#C8FF00] tabular-nums">
             {formatNaira(metrics.storeRevenue)}
           </p>
         </div>
       </section>
 
       {/* Tabs */}
-      <div className="mt-8 flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit" role="tablist">
+      <div className="mt-8 flex items-center gap-2" role="tablist">
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'products'}
           onClick={() => setTab('products')}
-          className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${
-            tab === 'products' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+          className={`px-4 py-2 text-sm font-bold border-[1.5px] rounded-lg transition-all cursor-pointer tabular-nums ${
+            tab === 'products'
+              ? 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D] shadow-[2px_2px_0px_#0D0D0D]'
+              : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
           }`}
         >
-          Products ({products.length})
+          Listings ({products.length})
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'orders'}
           onClick={() => setTab('orders')}
-          className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${
-            tab === 'orders' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+          className={`px-4 py-2 text-sm font-bold border-[1.5px] rounded-lg transition-all cursor-pointer tabular-nums ${
+            tab === 'orders'
+              ? 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D] shadow-[2px_2px_0px_#0D0D0D]'
+              : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
           }`}
         >
           Orders ({orders.length})
@@ -307,72 +313,72 @@ export function VendorDashboard() {
       </div>
 
       {loading ? (
-        <div className="mt-6 h-64 bg-slate-100 rounded-xl animate-pulse" />
+        <div className="mt-6 h-64 bg-[#EAE6DC] rounded-xl animate-pulse" />
       ) : !store ? (
-        <div className="mt-6 border border-slate-200 rounded-xl bg-slate-50 p-12 text-center">
-          <StoreIcon className="w-7 h-7 text-slate-400 mx-auto mb-3" />
-          <p className="text-base font-semibold text-slate-900">Store not found</p>
-          <p className="mt-1 text-sm text-slate-500">
-            Seed the sample marketplace in Dev Tools to populate your store catalog.
+        <div className="mt-6 vara-surface rounded-xl p-12 text-center">
+          <StoreIcon className="w-7 h-7 text-[#0D0D0D] mx-auto mb-3" />
+          <p className="text-base font-extrabold text-[#0D0D0D]">Seller not found</p>
+          <p className="mt-1 text-sm text-[#525252]">
+            Seed the sample marketplace in Dev Tools to populate your seller dashboard.
           </p>
         </div>
       ) : tab === 'products' ? (
-        <section className="mt-6 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="mt-6 vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl overflow-hidden">
           {products.length === 0 ? (
             <div className="p-12 text-center">
-              <p className="text-sm font-semibold text-slate-900">No products yet</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Click "Add Product" above to list your first campus item.
+              <p className="text-sm font-extrabold text-[#0D0D0D]">No listings yet</p>
+              <p className="mt-1 text-xs text-[#525252]">
+                Click "Add Listing" above to publish your first product or service.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                <thead className="bg-[#F7F5F0] border-b-[1.5px] border-[#0D0D0D] text-xs font-extrabold text-[#0D0D0D]">
                   <tr>
-                    <th className="px-5 py-3">Product</th>
+                    <th className="px-5 py-3">Listing</th>
                     <th className="px-5 py-3">Category</th>
                     <th className="px-5 py-3 text-right">Price</th>
                     <th className="px-5 py-3 text-right">Stock</th>
-                    <th className="px-5 py-3">Availability</th>
+                    <th className="px-5 py-3">Status</th>
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#0D0D0D]/10">
                   {products.map((product) => (
-                    <tr key={product.id} className="hover:bg-slate-50/70">
+                    <tr key={product.id} className="hover:bg-[#F7F5F0]/60">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3 min-w-[200px]">
                           <SafeImage
                             src={product.imageUrl}
                             alt={product.name}
-                            className="w-11 h-11 rounded-md object-cover bg-slate-100 shrink-0"
+                            className="w-11 h-11 rounded-lg object-cover border-[1.5px] border-[#0D0D0D] bg-[#EAE6DC] shrink-0"
                           />
                           <div className="min-w-0">
-                            <p className="font-medium text-slate-900 truncate max-w-[240px]">
+                            <p className="font-bold text-[#0D0D0D] truncate max-w-[240px]">
                               {product.name}
                             </p>
-                            <p className="text-xs text-slate-500 truncate max-w-[240px]">
+                            <p className="text-xs text-[#525252] truncate max-w-[240px]">
                               {product.description}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
-                        {product.category}
+                      <td className="px-5 py-3.5 font-medium text-[#525252] whitespace-nowrap">
+                        {product.category === 'Cosmetics' ? 'Skincare' : product.category}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-mono font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-right font-extrabold text-[#0D0D0D] tabular-nums whitespace-nowrap">
                         {formatNaira(product.price)}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-mono text-slate-700 tabular-nums">
+                      <td className="px-5 py-3.5 text-right font-bold text-[#0D0D0D] tabular-nums">
                         {product.stock}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <span
-                          className={`text-xs font-medium ${
+                          className={`text-xs font-bold ${
                             product.isAvailable && product.stock > 0
-                              ? 'text-emerald-700'
-                              : 'text-rose-700'
+                              ? 'text-[#0D0D0D] bg-[#C8FF00] px-2 py-0.5 border border-[#0D0D0D] rounded'
+                              : 'text-rose-800 bg-rose-50 px-2 py-0.5 border border-rose-300 rounded'
                           }`}
                         >
                           {product.isAvailable && product.stock > 0 ? 'In stock' : 'Unavailable'}
@@ -383,7 +389,7 @@ export function VendorDashboard() {
                           <button
                             type="button"
                             onClick={() => openEditModal(product)}
-                            className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer"
+                            className="p-2 text-[#0D0D0D] hover:bg-[#C8FF00] rounded-md cursor-pointer"
                             aria-label={`Edit ${product.name}`}
                           >
                             <Pencil className="w-4 h-4" />
@@ -391,7 +397,7 @@ export function VendorDashboard() {
                           <button
                             type="button"
                             onClick={() => handleDeleteProduct(product)}
-                            className="p-2 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer"
+                            className="p-2 text-[#525252] hover:text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer"
                             aria-label={`Delete ${product.name}`}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -408,10 +414,10 @@ export function VendorDashboard() {
       ) : (
         <section className="mt-6 space-y-4">
           {orders.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-              <p className="text-sm font-semibold text-slate-900">No orders for this store yet</p>
-              <p className="mt-1 text-xs text-slate-500">
-                When buyers place orders containing your products, they appear here.
+            <div className="vara-surface rounded-xl p-12 text-center">
+              <p className="text-sm font-extrabold text-[#0D0D0D]">No orders yet</p>
+              <p className="mt-1 text-xs text-[#525252]">
+                When buyers order your products or services, they appear here.
               </p>
             </div>
           ) : (
@@ -422,15 +428,15 @@ export function VendorDashboard() {
               return (
                 <article
                   key={order.id}
-                  className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+                  className="vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl overflow-hidden"
                 >
-                  <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="font-mono font-semibold text-slate-900">
+                  <div className="px-5 py-3.5 bg-[#F7F5F0] border-b-[1.5px] border-[#0D0D0D] flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs font-semibold text-[#525252] flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-extrabold text-[#0D0D0D] tabular-nums">
                         #{order.id.slice(-8).toUpperCase()}
                       </span>
                       <span>·</span>
-                      <span>{order.buyerName}</span>
+                      <span className="text-[#0D0D0D]">{order.buyerName}</span>
                       <span>·</span>
                       <span>{order.buyerPhone}</span>
                       <span>·</span>
@@ -442,28 +448,28 @@ export function VendorDashboard() {
                   <div className="p-5 space-y-3">
                     {storeItems.map((item, idx) => (
                       <div key={idx} className="flex items-center justify-between text-sm gap-4">
-                        <span className="text-slate-900 font-medium">
+                        <span className="text-[#0D0D0D] font-bold">
                           {item.quantity} × {item.name}
                         </span>
-                        <span className="font-mono text-slate-700 tabular-nums">
+                        <span className="font-extrabold text-[#0D0D0D] tabular-nums">
                           {formatNaira(item.price * item.quantity)}
                         </span>
                       </div>
                     ))}
-                    <p className="text-xs text-slate-500 pt-2 border-t border-slate-100">
+                    <p className="text-xs text-[#525252] pt-2 border-t border-[#0D0D0D]/10">
                       Fulfillment:{' '}
-                      <strong className="text-slate-700">
+                      <strong className="text-[#0D0D0D]">
                         {order.deliveryOption === 'campus_delivery'
-                          ? 'Campus Delivery'
-                          : 'Store Pickup'}
+                          ? 'Direct Delivery'
+                          : 'Seller Pickup'}
                       </strong>
                       {order.deliveryNote ? ` — ${order.deliveryNote}` : ''}
                     </p>
                   </div>
 
-                  <div className="px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                    <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                      Store Share: {formatNaira(storeSub)}
+                  <div className="px-5 py-3.5 border-t border-[#0D0D0D]/10 flex flex-wrap items-center justify-between gap-3 bg-[#F7F5F0]/50">
+                    <p className="text-sm font-extrabold text-[#0D0D0D] tabular-nums">
+                      Seller Share: {formatNaira(storeSub)}
                     </p>
 
                     <div className="flex items-center gap-2">
@@ -472,14 +478,14 @@ export function VendorDashboard() {
                           <button
                             type="button"
                             onClick={() => handleStatusUpdate(order.id, 'cancelled')}
-                            className="px-3 py-1.5 text-xs font-medium text-rose-700 border border-rose-200 bg-rose-50 rounded-md hover:bg-rose-100 cursor-pointer"
+                            className="px-3 py-1.5 text-xs font-bold text-rose-800 border-[1.5px] border-rose-800 bg-rose-50 rounded-md hover:bg-rose-100 cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => handleStatusUpdate(order.id, 'ready')}
-                            className="px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 cursor-pointer"
+                            className="vara-btn-ink px-3.5 py-1.5 text-xs font-extrabold rounded-md cursor-pointer"
                           >
                             Mark Ready
                           </button>
@@ -489,13 +495,13 @@ export function VendorDashboard() {
                         <button
                           type="button"
                           onClick={() => handleStatusUpdate(order.id, 'completed')}
-                          className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 cursor-pointer"
+                          className="vara-btn-accent px-3.5 py-1.5 text-xs font-extrabold rounded-md cursor-pointer"
                         >
                           Mark Completed
                         </button>
                       )}
                       {(order.status === 'completed' || order.status === 'cancelled') && (
-                        <span className="text-xs text-slate-400">Final status reached</span>
+                        <span className="text-xs font-semibold text-[#737373]">Final status</span>
                       )}
                     </div>
                   </div>
@@ -509,23 +515,23 @@ export function VendorDashboard() {
       {/* Add / Edit Product Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0D0D0D]/60"
           onClick={() => setModalOpen(false)}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-6 max-h-[92vh] overflow-y-auto animate-vara-fade"
+            className="w-full max-w-lg bg-white border-[1.5px] border-[#0D0D0D] shadow-[6px_6px_0px_#0D0D0D] rounded-xl p-6 max-h-[92vh] overflow-y-auto animate-vara-fade"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h2 className="text-lg font-semibold text-slate-900">
-                {editingProduct ? 'Edit Product' : 'Add New Product'}
+            <div className="flex items-center justify-between pb-4 border-b border-[#0D0D0D]/15">
+              <h2 className="text-lg font-extrabold text-[#0D0D0D]">
+                {editingProduct ? 'Edit Listing' : 'Add New Listing'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 text-[#0D0D0D] border-[1.5px] border-[#0D0D0D] rounded-md hover:bg-[#C8FF00] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -533,73 +539,73 @@ export function VendorDashboard() {
 
             <form onSubmit={handleSaveProduct} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Product Name *</label>
+                <label className="block text-xs font-bold text-[#0D0D0D] mb-1">Listing Name *</label>
                 <input
                   type="text"
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full h-10 px-3 text-sm border border-slate-300 rounded-lg focus:border-emerald-700 focus:outline-none"
+                  className="w-full h-10 px-3 text-sm font-medium border-[1.5px] border-[#0D0D0D] rounded-lg focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Description *</label>
+                <label className="block text-xs font-bold text-[#0D0D0D] mb-1">Description *</label>
                 <textarea
                   rows={3}
                   required
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="w-full p-3 text-sm border border-slate-300 rounded-lg focus:border-emerald-700 focus:outline-none"
+                  className="w-full p-3 text-sm font-medium border-[1.5px] border-[#0D0D0D] rounded-lg focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Price (₦) *</label>
+                  <label className="block text-xs font-bold text-[#0D0D0D] mb-1">Price (₦) *</label>
                   <input
                     type="number"
                     required
                     min={1}
                     value={form.price}
                     onChange={(e) => setForm({ ...form, price: e.target.value })}
-                    className="w-full h-10 px-3 text-sm font-mono border border-slate-300 rounded-lg focus:border-emerald-700 focus:outline-none"
+                    className="w-full h-10 px-3 text-sm font-bold tabular-nums border-[1.5px] border-[#0D0D0D] rounded-lg focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Stock Qty *</label>
+                  <label className="block text-xs font-bold text-[#0D0D0D] mb-1">Stock Qty *</label>
                   <input
                     type="number"
                     required
                     min={0}
                     value={form.stock}
                     onChange={(e) => setForm({ ...form, stock: e.target.value })}
-                    className="w-full h-10 px-3 text-sm font-mono border border-slate-300 rounded-lg focus:border-emerald-700 focus:outline-none"
+                    className="w-full h-10 px-3 text-sm font-bold tabular-nums border-[1.5px] border-[#0D0D0D] rounded-lg focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+                  <label className="block text-xs font-bold text-[#0D0D0D] mb-1">Category</label>
                   <select
                     value={form.category}
                     onChange={(e) =>
                       setForm({ ...form, category: e.target.value as StoreCategory })
                     }
-                    className="w-full h-10 px-3 text-sm border border-slate-300 rounded-lg focus:border-emerald-700 focus:outline-none bg-white"
+                    className="w-full h-10 px-3 text-sm font-medium border-[1.5px] border-[#0D0D0D] rounded-lg focus:outline-none bg-white"
                   >
                     <option value="Gadgets">Gadgets</option>
-                    <option value="Cosmetics">Cosmetics</option>
+                    <option value="Cosmetics">Skincare & Cosmetics</option>
                     <option value="Services">Services</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Image Preset</label>
+                  <label className="block text-xs font-bold text-[#0D0D0D] mb-1">Image Preset</label>
                   <select
                     value={form.imageUrl}
                     onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                    className="w-full h-10 px-3 text-sm border border-slate-300 rounded-lg focus:border-emerald-700 focus:outline-none bg-white"
+                    className="w-full h-10 px-3 text-sm font-medium border-[1.5px] border-[#0D0D0D] rounded-lg focus:outline-none bg-white"
                   >
                     {IMAGE_PRESETS.map((preset) => (
                       <option key={preset.url} value={preset.url}>
@@ -610,30 +616,30 @@ export function VendorDashboard() {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer pt-1">
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#0D0D0D] cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={form.isAvailable}
                   onChange={(e) => setForm({ ...form, isAvailable: e.target.checked })}
-                  className="rounded border-slate-300 text-emerald-700"
+                  className="rounded border-[#0D0D0D]"
                 />
                 <span>Available for purchase</span>
               </label>
 
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
+              <div className="pt-4 border-t border-[#0D0D0D]/15 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#F7F5F0] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                  className="vara-btn-accent px-5 py-2 text-sm font-extrabold rounded-lg disabled:opacity-60 cursor-pointer"
                 >
-                  {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Create Product'}
+                  {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Create Listing'}
                 </button>
               </div>
             </form>

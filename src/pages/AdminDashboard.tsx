@@ -41,7 +41,7 @@ export function AdminDashboard() {
       showToast(
         getFriendlyErrorMessage(
           error,
-          'Admin access required to load all stores and platform orders.'
+          'Admin access required to load all sellers and platform orders.'
         ),
         'error'
       );
@@ -85,27 +85,29 @@ export function AdminDashboard() {
       );
       showToast(
         nextApproved
-          ? `${store.name} approved and published on Home.`
-          : `${store.name} suspended and hidden from public storefront.`,
+          ? `${store.name} verified and published.`
+          : `${store.name} suspended and hidden from public marketplace.`,
         'success'
       );
     } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Failed to update store approval.'), 'error');
+      showToast(getFriendlyErrorMessage(error, 'Failed to update seller verification.'), 'error');
     } finally {
       setTogglingId(null);
     }
   };
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-24 md:pb-16">
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-slate-200">
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-28 md:pb-24">
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b-[1.5px] border-[#0D0D0D]/15">
         <div>
-          <p className="text-xs font-semibold text-emerald-700">Platform Governance</p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          <p className="inline-block px-2 py-0.5 bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] text-[11px] font-extrabold text-[#0D0D0D] rounded">
+            Platform Governance
+          </p>
+          <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-[#0D0D0D] tracking-tight">
             Admin Dashboard
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Approve verified campus merchants and monitor marketplace-wide orders.
+          <p className="mt-1 text-sm text-[#525252]">
+            Verify sellers, manage approvals, and monitor marketplace-wide orders.
           </p>
         </div>
 
@@ -113,7 +115,7 @@ export function AdminDashboard() {
           type="button"
           onClick={loadPlatformData}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#C8FF00] disabled:opacity-60 cursor-pointer"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
@@ -122,59 +124,63 @@ export function AdminDashboard() {
 
       {/* Platform KPI Grid */}
       <section className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 bg-white border border-slate-200 rounded-xl">
-          <p className="text-xs font-medium text-slate-500">Total Stores</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+        <div className="vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl p-5">
+          <p className="text-xs font-bold text-[#525252]">Total Sellers</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0D0D0D] tabular-nums">
             {stats.totalStores}
           </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            {stats.approvedStores} approved · {stats.pendingStores} suspended
+          <p className="mt-1 text-xs font-medium text-[#525252] tabular-nums">
+            {stats.approvedStores} verified · {stats.pendingStores} suspended
           </p>
         </div>
-        <div className="p-5 bg-white border border-slate-200 rounded-xl">
-          <p className="text-xs font-medium text-slate-500">Total Products</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+        <div className="vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl p-5">
+          <p className="text-xs font-bold text-[#525252]">Total Listings</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0D0D0D] tabular-nums">
             {stats.totalProducts}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Across all categories</p>
+          <p className="mt-1 text-xs font-medium text-[#525252]">Products & services</p>
         </div>
-        <div className="p-5 bg-white border border-slate-200 rounded-xl">
-          <p className="text-xs font-medium text-slate-500">Platform Orders</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+        <div className="vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl p-5">
+          <p className="text-xs font-bold text-[#525252]">Platform Orders</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#0D0D0D] tabular-nums">
             {stats.totalOrders}
           </p>
-          <p className="mt-1 text-xs text-slate-500">All statuses</p>
+          <p className="mt-1 text-xs font-medium text-[#525252]">All statuses</p>
         </div>
-        <div className="p-5 bg-white border border-slate-200 rounded-xl">
-          <p className="text-xs font-medium text-slate-500">Total GMV</p>
-          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700 tabular-nums">
+        <div className="bg-[#0D0D0D] text-white border-[1.5px] border-[#0D0D0D] shadow-[3px_3px_0px_#C8FF00] rounded-xl p-5">
+          <p className="text-xs font-bold text-[#D4D4D4]">Total GMV</p>
+          <p className="mt-2 text-3xl font-extrabold text-[#C8FF00] tabular-nums">
             {formatNaira(stats.gmv)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Excludes cancelled orders</p>
+          <p className="mt-1 text-xs font-medium text-[#A3A3A3]">Excludes cancelled</p>
         </div>
       </section>
 
       {/* Tabs */}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="tablist">
+        <div className="flex items-center gap-2" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'stores'}
             onClick={() => setTab('stores')}
-            className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${
-              tab === 'stores' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-4 py-2 text-sm font-bold border-[1.5px] rounded-lg transition-all cursor-pointer tabular-nums ${
+              tab === 'stores'
+                ? 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D] shadow-[2px_2px_0px_#0D0D0D]'
+                : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
             }`}
           >
-            Stores Management ({stores.length})
+            Sellers ({stores.length})
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'orders'}
             onClick={() => setTab('orders')}
-            className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${
-              tab === 'orders' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-4 py-2 text-sm font-bold border-[1.5px] rounded-lg transition-all cursor-pointer tabular-nums ${
+              tab === 'orders'
+                ? 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D] shadow-[2px_2px_0px_#0D0D0D]'
+                : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
             }`}
           >
             All Orders ({orders.length})
@@ -182,17 +188,17 @@ export function AdminDashboard() {
         </div>
 
         {tab === 'orders' && (
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {(['all', 'pending', 'ready', 'completed', 'cancelled'] as OrderFilter[]).map(
               (status) => (
                 <button
                   key={status}
                   type="button"
                   onClick={() => setOrderFilter(status)}
-                  className={`px-3 py-1 text-xs font-medium rounded-md capitalize whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-bold border-[1.5px] rounded-lg capitalize whitespace-nowrap cursor-pointer ${
                     orderFilter === status
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#0D0D0D] text-[#C8FF00] border-[#0D0D0D]'
+                      : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
                   }`}
                 >
                   {status}
@@ -204,38 +210,40 @@ export function AdminDashboard() {
       </div>
 
       {loading ? (
-        <div className="mt-6 h-64 bg-slate-100 rounded-xl animate-pulse" />
+        <div className="mt-6 h-64 bg-[#EAE6DC] rounded-xl animate-pulse" />
       ) : tab === 'stores' ? (
-        <section className="mt-6 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="mt-6 vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl overflow-hidden">
           {stores.length === 0 ? (
             <div className="p-12 text-center">
-              <p className="text-sm font-semibold text-slate-900">No stores registered yet</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Use Dev Tools to seed the 3 initial campus stores.
+              <p className="text-sm font-extrabold text-[#0D0D0D]">No sellers registered yet</p>
+              <p className="mt-1 text-xs text-[#525252]">
+                Use Dev Tools to seed the sample sellers and listings.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                <thead className="bg-[#F7F5F0] border-b-[1.5px] border-[#0D0D0D] text-xs font-extrabold text-[#0D0D0D]">
                   <tr>
-                    <th className="px-5 py-3">Store</th>
+                    <th className="px-5 py-3">Seller</th>
                     <th className="px-5 py-3">Category</th>
-                    <th className="px-5 py-3">Location</th>
+                    <th className="px-5 py-3">Availability</th>
                     <th className="px-5 py-3">Hours</th>
                     <th className="px-5 py-3">Status</th>
                     <th className="px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#0D0D0D]/10">
                   {stores.map((store) => (
-                    <tr key={store.id} className="hover:bg-slate-50/70">
+                    <tr key={store.id} className="hover:bg-[#F7F5F0]/60">
                       <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-900">{store.name}</p>
-                        <p className="text-xs font-mono text-slate-400">{store.id}</p>
+                        <p className="font-bold text-[#0D0D0D]">{store.name}</p>
+                        <p className="text-xs font-medium text-[#737373]">{store.id}</p>
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600">{store.category}</td>
-                      <td className="px-5 py-3.5 text-slate-600 max-w-[240px] truncate">
+                      <td className="px-5 py-3.5 font-medium text-[#525252]">
+                        {store.category === 'Cosmetics' ? 'Skincare & Cosmetics' : store.category}
+                      </td>
+                      <td className="px-5 py-3.5 text-[#525252] max-w-[240px] truncate">
                         {store.location}
                       </td>
                       <td className="px-5 py-3.5">
@@ -249,13 +257,13 @@ export function AdminDashboard() {
                           type="button"
                           disabled={togglingId === store.id}
                           onClick={() => handleToggleApproval(store)}
-                          className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-50 ${
+                          className={`px-3.5 py-1.5 text-xs font-extrabold border-[1.5px] rounded-md transition-colors cursor-pointer disabled:opacity-50 ${
                             store.isApproved
-                              ? 'text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100'
-                              : 'text-white bg-emerald-700 hover:bg-emerald-800'
+                              ? 'text-rose-800 bg-rose-50 border-rose-800 hover:bg-rose-100'
+                              : 'text-[#0D0D0D] bg-[#C8FF00] border-[#0D0D0D] hover:bg-[#B9EE00]'
                           }`}
                         >
-                          {store.isApproved ? 'Suspend' : 'Approve'}
+                          {store.isApproved ? 'Suspend' : 'Verify & Approve'}
                         </button>
                       </td>
                     </tr>
@@ -266,41 +274,41 @@ export function AdminDashboard() {
           )}
         </section>
       ) : (
-        <section className="mt-6 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="mt-6 vara-surface shadow-[3px_3px_0px_#0D0D0D] rounded-xl overflow-hidden">
           {filteredOrders.length === 0 ? (
             <div className="p-12 text-center">
-              <p className="text-sm font-semibold text-slate-900">No orders match this filter</p>
+              <p className="text-sm font-extrabold text-[#0D0D0D]">No orders match this filter</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                <thead className="bg-[#F7F5F0] border-b-[1.5px] border-[#0D0D0D] text-xs font-extrabold text-[#0D0D0D]">
                   <tr>
                     <th className="px-5 py-3">Order ID</th>
                     <th className="px-5 py-3">Buyer</th>
-                    <th className="px-5 py-3">Stores</th>
+                    <th className="px-5 py-3">Sellers</th>
                     <th className="px-5 py-3">Date</th>
                     <th className="px-5 py-3 text-right">Amount</th>
                     <th className="px-5 py-3">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#0D0D0D]/10">
                   {filteredOrders.map((order) => (
-                    <tr key={order.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                    <tr key={order.id} className="hover:bg-[#F7F5F0]/60">
+                      <td className="px-5 py-3.5 text-xs font-extrabold text-[#0D0D0D] tabular-nums whitespace-nowrap">
                         #{order.id.slice(-8).toUpperCase()}
                       </td>
                       <td className="px-5 py-3.5">
-                        <p className="font-medium text-slate-900">{order.buyerName}</p>
-                        <p className="text-xs text-slate-500">{order.buyerPhone}</p>
+                        <p className="font-bold text-[#0D0D0D]">{order.buyerName}</p>
+                        <p className="text-xs text-[#525252]">{order.buyerPhone}</p>
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-600">
+                      <td className="px-5 py-3.5 text-xs font-medium text-[#525252]">
                         {Array.from(new Set(order.items.map((i) => i.storeName))).join(', ')}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-xs text-[#525252] whitespace-nowrap">
                         {formatOrderDate(order.createdAt)}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-right font-extrabold text-[#0D0D0D] tabular-nums whitespace-nowrap">
                         {formatNaira(order.totalAmount)}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">

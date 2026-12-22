@@ -51,72 +51,78 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
-          {/* Zone 1: Brand Wordmark */}
+      <header className="sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur border-b-[1.5px] border-[#0D0D0D]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6 min-w-0">
+          {/* Brand Wordmark (bold geometric display, zero tiny green dot) */}
           <Link
             to="/"
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 flex items-center gap-2"
+            className="text-2xl font-extrabold tracking-[-0.04em] text-[#0D0D0D] whitespace-nowrap shrink-0 flex items-center"
           >
-            <span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-700" aria-hidden="true" />
             <span>Vara</span>
+            <span className="text-[#0D0D0D] bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] w-2.5 h-2.5 rounded-full ml-1 inline-block" aria-hidden="true" />
           </Link>
 
-          {/* Search input on desktop (single-row header convenience) */}
+          {/* Desktop Search Bar */}
           {onSearchChange && (
-            <div className="hidden lg:flex flex-1 max-w-md relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="hidden lg:flex flex-1 max-w-md relative min-w-0">
+              <Search className="w-4 h-4 text-[#525252] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => handleSearchInput(e.target.value)}
-                placeholder="Search gadgets, skincare, services..."
+                placeholder="Search products, services, sellers..."
                 aria-label="Search marketplace"
-                className="w-full h-9 pl-9 pr-3 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-700 focus:outline-none transition-colors"
+                className="w-full h-10 pl-9 pr-3 text-sm font-medium bg-white border-[1.5px] border-[#0D0D0D] rounded-lg text-[#0D0D0D] placeholder:text-[#737373] focus:outline-none focus:shadow-[2px_2px_0px_#0D0D0D] transition-shadow"
               />
             </div>
           )}
 
-          {/* Zone 2: Clean Single-Line Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          {/* Desktop Navigation Links */}
+          <nav className="hidden md:flex items-center gap-6 text-sm font-bold text-[#3F3F46] shrink-0">
             <Link
               to="/"
-              className={`whitespace-nowrap shrink-0 hover:text-slate-900 transition-colors ${
-                isHome ? 'text-slate-900' : ''
+              className={`whitespace-nowrap shrink-0 hover:text-[#0D0D0D] transition-colors ${
+                isHome ? 'text-[#0D0D0D] underline decoration-[2.5px] decoration-[#C8FF00] underline-offset-4' : ''
               }`}
             >
               Marketplace
             </Link>
             <Link
               to="/orders"
-              className={`whitespace-nowrap shrink-0 hover:text-slate-900 transition-colors ${
-                location.pathname === '/orders' ? 'text-slate-900' : ''
+              className={`whitespace-nowrap shrink-0 hover:text-[#0D0D0D] transition-colors ${
+                location.pathname === '/orders'
+                  ? 'text-[#0D0D0D] underline decoration-[2.5px] decoration-[#C8FF00] underline-offset-4'
+                  : ''
               }`}
             >
               Orders
             </Link>
-            <Link
-              to={dashboardPath}
-              className={`whitespace-nowrap shrink-0 hover:text-slate-900 transition-colors ${
-                location.pathname === dashboardPath ? 'text-emerald-700' : ''
-              }`}
-            >
-              {userRole === 'buyer' ? 'My Orders' : `${dashboardLabel} Portal`}
-            </Link>
+            {userRole !== 'buyer' && (
+              <Link
+                to={dashboardPath}
+                className={`whitespace-nowrap shrink-0 hover:text-[#0D0D0D] transition-colors ${
+                  location.pathname === dashboardPath
+                    ? 'text-[#0D0D0D] underline decoration-[2.5px] decoration-[#C8FF00] underline-offset-4'
+                    : ''
+                }`}
+              >
+                {dashboardLabel} Portal
+              </Link>
+            )}
           </nav>
 
-          {/* Zone 3: Cart & User Action */}
+          {/* Right Controls: Cart always visible; Sign In hidden on mobile to eliminate overflow & duplicate with bottom nav */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={openDrawer}
-              className="relative inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="relative inline-flex items-center gap-2 px-3 py-2 text-sm font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#C8FF00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               aria-label={`Open cart with ${itemCount} items`}
             >
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingBag className="w-4 h-4 stroke-[2.2]" />
               <span className="hidden sm:inline">Cart</span>
               {itemCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[11px] font-mono font-semibold text-white bg-emerald-700 rounded-md tabular-nums">
+                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[11px] font-extrabold text-[#0D0D0D] bg-[#C8FF00] border border-[#0D0D0D] rounded-md tabular-nums">
                   {itemCount}
                 </span>
               )}
@@ -127,14 +133,14 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
                 <button
                   type="button"
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-sm font-bold text-white bg-[#0D0D0D] border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#262626] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   aria-expanded={menuOpen}
                 >
                   <UserIcon className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline max-w-[110px] truncate">
+                  <span className="hidden sm:inline max-w-[100px] truncate">
                     {profile?.name || user.displayName || 'Account'}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#C8FF00]" />
                 </button>
 
                 {menuOpen && (
@@ -144,20 +150,20 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
                       onClick={() => setMenuOpen(false)}
                       aria-hidden="true"
                     />
-                    <div className="absolute right-0 mt-2 w-56 z-40 bg-white border border-slate-200 rounded-lg shadow-sm py-1.5">
-                      <div className="px-4 py-2 border-b border-slate-100">
-                        <p className="text-sm font-semibold text-slate-900 truncate">
-                          {profile?.name || user.displayName || 'Campus User'}
+                    <div className="absolute right-0 mt-2 w-56 z-40 bg-white border-[1.5px] border-[#0D0D0D] shadow-[4px_4px_0px_#0D0D0D] rounded-xl py-1.5 overflow-hidden">
+                      <div className="px-4 py-2.5 border-b border-[#0D0D0D]/15 bg-[#F7F5F0]">
+                        <p className="text-sm font-bold text-[#0D0D0D] truncate">
+                          {profile?.name || user.displayName || 'Member'}
                         </p>
-                        <p className="text-xs text-slate-500 truncate">{user.email}</p>
-                        <p className="mt-1 text-xs font-medium text-emerald-700 capitalize">
+                        <p className="text-xs text-[#525252] truncate">{user.email}</p>
+                        <p className="mt-1 inline-block text-[11px] font-bold bg-[#C8FF00] border border-[#0D0D0D] px-2 py-0.5 rounded capitalize">
                           Role: {userRole}
                         </p>
                       </div>
                       <Link
                         to="/orders"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-[#0D0D0D] hover:bg-[#F7F5F0]"
                       >
                         <Package className="w-4 h-4" />
                         <span>Order History</span>
@@ -166,7 +172,7 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
                         <Link
                           to="/vendor"
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                          className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-[#0D0D0D] hover:bg-[#F7F5F0]"
                         >
                           <Store className="w-4 h-4" />
                           <span>Vendor Dashboard</span>
@@ -176,7 +182,7 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
                         <Link
                           to="/admin"
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                          className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-[#0D0D0D] hover:bg-[#F7F5F0]"
                         >
                           <ShieldCheck className="w-4 h-4" />
                           <span>Admin Dashboard</span>
@@ -185,7 +191,7 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-rose-700 hover:bg-rose-50 border-t border-slate-100 mt-1 cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 border-t border-[#0D0D0D]/15 mt-1 cursor-pointer"
                       >
                         <LogOut className="w-4 h-4" />
                         <span>Sign Out</span>
@@ -197,7 +203,7 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
             ) : (
               <Link
                 to="/auth"
-                className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                className="hidden md:inline-flex items-center justify-center px-4 py-2 text-sm font-bold text-white bg-[#0D0D0D] border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#C8FF00] hover:text-[#0D0D0D] transition-colors whitespace-nowrap shrink-0"
               >
                 Sign In
               </Link>
@@ -206,15 +212,15 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation (stays compact to respect sticky cap) */}
+      {/* Mobile Bottom Navigation */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-4 h-14"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0D0D0D] text-white border-t-[1.5px] border-[#0D0D0D] grid grid-cols-4 h-16"
         aria-label="Mobile navigation"
       >
         <Link
           to="/"
-          className={`flex flex-col items-center justify-center text-[11px] font-medium gap-0.5 ${
-            location.pathname === '/' ? 'text-emerald-700' : 'text-slate-600'
+          className={`flex flex-col items-center justify-center text-[11px] font-bold gap-0.5 transition-colors ${
+            location.pathname === '/' ? 'text-[#C8FF00]' : 'text-[#A3A3A3]'
           }`}
         >
           <Home className="w-4 h-4" />
@@ -222,8 +228,8 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
         </Link>
         <Link
           to="/orders"
-          className={`flex flex-col items-center justify-center text-[11px] font-medium gap-0.5 ${
-            location.pathname === '/orders' ? 'text-emerald-700' : 'text-slate-600'
+          className={`flex flex-col items-center justify-center text-[11px] font-bold gap-0.5 transition-colors ${
+            location.pathname === '/orders' ? 'text-[#C8FF00]' : 'text-[#A3A3A3]'
           }`}
         >
           <Package className="w-4 h-4" />
@@ -232,17 +238,19 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
         <button
           type="button"
           onClick={openDrawer}
-          className="relative flex flex-col items-center justify-center text-[11px] font-medium gap-0.5 text-slate-600 cursor-pointer"
+          className="relative flex flex-col items-center justify-center text-[11px] font-bold gap-0.5 text-[#A3A3A3] hover:text-white cursor-pointer"
         >
           <ShoppingBag className="w-4 h-4" />
           <span>Cart{itemCount > 0 ? ` (${itemCount})` : ''}</span>
         </button>
         <Link
           to={user ? dashboardPath : '/auth'}
-          className={`flex flex-col items-center justify-center text-[11px] font-medium gap-0.5 ${
-            location.pathname === '/vendor' || location.pathname === '/admin'
-              ? 'text-emerald-700'
-              : 'text-slate-600'
+          className={`flex flex-col items-center justify-center text-[11px] font-bold gap-0.5 transition-colors ${
+            location.pathname === '/vendor' ||
+            location.pathname === '/admin' ||
+            location.pathname === '/auth'
+              ? 'text-[#C8FF00]'
+              : 'text-[#A3A3A3]'
           }`}
         >
           <LayoutDashboard className="w-4 h-4" />

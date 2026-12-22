@@ -24,11 +24,11 @@ function MarketplaceShell() {
   const [refreshTick, setRefreshTick] = useState(0);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-slate-900">
+    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0D0D0D]">
       {firebaseConfigMissing && (
         <div
           role="alert"
-          className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs sm:text-sm text-amber-900 flex items-center justify-center gap-2"
+          className="bg-[#FFF3CD] border-b-[1.5px] border-[#0D0D0D] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#0D0D0D] flex items-center justify-center gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
@@ -40,7 +40,7 @@ function MarketplaceShell() {
 
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
-      <div className="flex-1">
+      <div className="flex-1 w-full overflow-x-hidden">
         <Routes>
           <Route
             path="/"
@@ -83,14 +83,14 @@ function MarketplaceShell() {
           <Route
             path="*"
             element={
-              <main className="max-w-lg mx-auto px-4 py-24 text-center">
-                <h1 className="text-2xl font-bold text-slate-900">Page not found</h1>
-                <p className="mt-2 text-sm text-slate-500">
-                  The page you requested does not exist on Project Vara.
+              <main className="max-w-lg mx-auto px-4 py-24 text-center pb-28">
+                <h1 className="text-2xl font-extrabold text-[#0D0D0D]">Page not found</h1>
+                <p className="mt-2 text-sm text-[#525252]">
+                  The page you requested does not exist on Vara.
                 </p>
                 <Link
                   to="/"
-                  className="mt-6 inline-block px-5 py-2.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800"
+                  className="vara-btn-accent mt-6 inline-block px-5 py-2.5 text-sm font-extrabold rounded-lg"
                 >
                   Return Home
                 </Link>
@@ -100,18 +100,18 @@ function MarketplaceShell() {
         </Routes>
       </div>
 
-      <footer className="border-t border-slate-200 bg-slate-50 pb-20 md:pb-8 pt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
-          <div>
-            <span className="font-semibold text-slate-900">Project Vara</span>
-            <span className="mx-2" aria-hidden="true">·</span>
-            <span>Verified Campus Marketplace Blueprint</span>
+      <footer className="border-t-[1.5px] border-[#0D0D0D] bg-[#0D0D0D] text-white pb-24 md:pb-10 pt-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-base font-extrabold tracking-tight text-white">Vara</span>
+            <span className="w-2 h-2 rounded-full bg-[#C8FF00]" aria-hidden="true" />
+            <span className="text-[#A3A3A3]">Verified Marketplace for Products & Services</span>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Link to="/" className="hover:text-slate-900">Marketplace</Link>
-            <Link to="/orders" className="hover:text-slate-900">Orders</Link>
-            <Link to="/vendor" className="hover:text-slate-900">Vendor Portal</Link>
-            <Link to="/admin" className="hover:text-slate-900">Admin</Link>
+          <div className="flex flex-wrap items-center gap-5 font-bold text-[#D4D4D4]">
+            <Link to="/" className="hover:text-[#C8FF00]">Marketplace</Link>
+            <Link to="/orders" className="hover:text-[#C8FF00]">Orders</Link>
+            <Link to="/vendor" className="hover:text-[#C8FF00]">Vendor Portal</Link>
+            <Link to="/admin" className="hover:text-[#C8FF00]">Admin</Link>
           </div>
         </div>
       </footer>

@@ -39,17 +39,17 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-8 text-center">
-            <h1 className="text-xl font-semibold text-slate-900">Something went wrong</h1>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed">{friendly}</p>
+        <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border-[1.5px] border-[#0D0D0D] shadow-[5px_5px_0px_#0D0D0D] rounded-xl p-8 text-center">
+            <h1 className="text-xl font-extrabold text-[#0D0D0D]">Something went wrong</h1>
+            <p className="mt-2 text-sm text-[#525252] leading-relaxed">{friendly}</p>
             <button
               type="button"
               onClick={() => {
                 this.setState({ hasError: false, message: '' });
                 window.location.href = '/';
               }}
-              className="mt-6 px-5 py-2.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              className="vara-btn-accent mt-6 px-5 py-2.5 text-sm font-extrabold rounded-lg cursor-pointer"
             >
               Return to Marketplace
             </button>

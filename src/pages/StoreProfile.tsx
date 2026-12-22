@@ -37,7 +37,7 @@ export function StoreProfile() {
         }
       } catch (error) {
         if (!cancelled) {
-          showToast(getFriendlyErrorMessage(error, 'Failed to load store details.'), 'error');
+          showToast(getFriendlyErrorMessage(error, 'Failed to load seller details.'), 'error');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -51,11 +51,11 @@ export function StoreProfile() {
 
   if (loading) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-        <div className="h-56 sm:h-72 bg-slate-100 rounded-xl animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8 pb-28 md:pb-24">
+        <div className="h-56 sm:h-72 bg-[#EAE6DC] rounded-xl animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-64 bg-slate-100 rounded-lg animate-pulse" />
+            <div key={i} className="h-64 bg-[#EAE6DC] rounded-xl animate-pulse" />
           ))}
         </div>
       </main>
@@ -64,47 +64,49 @@ export function StoreProfile() {
 
   if (!store) {
     return (
-      <main className="max-w-xl mx-auto px-4 py-20 text-center">
-        <h1 className="text-2xl font-semibold text-slate-900">Store not found</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          This store may be suspended or removed from the campus catalog.
+      <main className="max-w-xl mx-auto px-4 py-20 text-center pb-28">
+        <h1 className="text-2xl font-extrabold text-[#0D0D0D]">Seller not found</h1>
+        <p className="mt-2 text-sm text-[#525252]">
+          This seller profile may be suspended or unavailable.
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800"
+          className="vara-btn-accent mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold rounded-lg"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Marketplace</span>
+          <span>Explore Marketplace</span>
         </Link>
       </main>
     );
   }
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-24 md:pb-16">
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-28 md:pb-24">
       <Link
         to="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 mb-5"
+        className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0D0D0D] hover:underline mb-5"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>All Stores</span>
+        <span>All Sellers</span>
       </Link>
 
-      {/* Store Header Banner */}
-      <section className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-        <div className="relative h-48 sm:h-64 bg-slate-100">
+      {/* Seller Header Banner */}
+      <section className="border-[1.5px] border-[#0D0D0D] shadow-[4px_4px_0px_#0D0D0D] rounded-xl overflow-hidden bg-white">
+        <div className="relative h-48 sm:h-64 bg-[#EAE6DC] border-b-[1.5px] border-[#0D0D0D]">
           <SafeImage
             src={store.bannerUrl}
             alt={store.name}
             fallbackLabel={store.name}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/85 via-[#0D0D0D]/30 to-transparent" />
           <div className="absolute bottom-5 left-5 right-5 flex flex-wrap items-end justify-between gap-4">
             <div className="text-white">
-              <p className="text-xs font-medium text-emerald-300">{store.category}</p>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">{store.name}</h1>
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-slate-200">
+              <p className="text-xs font-extrabold text-[#C8FF00]">
+                {store.category === 'Cosmetics' ? 'Skincare & Cosmetics' : store.category}
+              </p>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight">{store.name}</h1>
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[#E5E5E5]">
                 <MapPin className="w-4 h-4 shrink-0" />
                 <span>{store.location}</span>
               </p>
@@ -115,31 +117,31 @@ export function StoreProfile() {
             </div>
           </div>
         </div>
-        <div className="p-5 sm:p-6 border-t border-slate-100">
-          <p className="text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed">
+        <div className="p-5 sm:p-6">
+          <p className="text-sm sm:text-base text-[#3F3F46] max-w-3xl leading-relaxed">
             {store.description}
           </p>
         </div>
       </section>
 
-      {/* Store Products */}
+      {/* Listings */}
       <section className="mt-10">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold text-slate-900">
-            Catalog ({products.length})
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-xl font-extrabold text-[#0D0D0D] tabular-nums">
+            Listings ({products.length})
           </h2>
         </div>
 
         {products.length === 0 ? (
-          <div className="border border-slate-200 rounded-xl bg-slate-50 px-6 py-14 text-center">
-            <Package className="w-7 h-7 text-slate-400 mx-auto mb-3" />
-            <p className="text-base font-semibold text-slate-900">No items listed yet</p>
-            <p className="mt-1 text-sm text-slate-500">
-              This vendor has not published any products or services yet.
+          <div className="border-[1.5px] border-[#0D0D0D] rounded-xl bg-white px-6 py-14 text-center">
+            <Package className="w-7 h-7 text-[#0D0D0D] mx-auto mb-3" />
+            <p className="text-base font-extrabold text-[#0D0D0D]">No listings yet</p>
+            <p className="mt-1 text-sm text-[#525252]">
+              This seller has not published any products or services yet.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {products.map((product) => (
               <ProductCard
                 key={product.id}

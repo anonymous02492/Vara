@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const created = await createUserProfile({
         uid: firebaseUser.uid,
-        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Campus Shopper',
+        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Vara Member',
         email: firebaseUser.email || '',
         phone: firebaseUser.phoneNumber || '',
       });
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         firebaseUser.email?.toLowerCase() === 'iadebiyi92@gmail.com' ? 'admin' : 'buyer';
       return {
         uid: firebaseUser.uid,
-        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Campus Shopper',
+        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Vara Member',
         email: firebaseUser.email || '',
         role: fallbackRole,
         storeId: null,

@@ -29,52 +29,52 @@ const CONFIG: Record<
 > = {
   pending: {
     label: 'Pending',
-    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    classes: 'bg-[#FFF3CD] text-[#0D0D0D] border-[#0D0D0D]',
     icon: Clock,
   },
   ready: {
-    label: 'Ready for pickup',
-    classes: 'bg-sky-50 text-sky-800 border-sky-200',
+    label: 'Ready',
+    classes: 'bg-[#E0F2FE] text-[#0D0D0D] border-[#0D0D0D]',
     icon: PackageCheck,
   },
   completed: {
     label: 'Completed',
-    classes: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    classes: 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D]',
     icon: CheckCircle2,
   },
   cancelled: {
     label: 'Cancelled',
-    classes: 'bg-rose-50 text-rose-800 border-rose-200',
+    classes: 'bg-[#FFE4E6] text-[#9F1239] border-[#9F1239]',
     icon: XCircle,
   },
   paid_simulated: {
     label: 'Paid (Simulated)',
-    classes: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    classes: 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D]',
     icon: CheckCircle2,
   },
   open: {
     label: 'Open',
-    classes: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    classes: 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D]',
     icon: Store,
   },
   closed: {
     label: 'Closed',
-    classes: 'bg-slate-100 text-slate-700 border-slate-200',
+    classes: 'bg-[#F7F5F0] text-[#0D0D0D] border-[#0D0D0D]',
     icon: Clock,
   },
   approved: {
-    label: 'Approved',
-    classes: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    label: 'Verified',
+    classes: 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D]',
     icon: ShieldCheck,
   },
   unapproved: {
     label: 'Suspended',
-    classes: 'bg-rose-50 text-rose-800 border-rose-200',
+    classes: 'bg-[#FFE4E6] text-[#9F1239] border-[#9F1239]',
     icon: ShieldAlert,
   },
   verified: {
     label: 'Verified',
-    classes: 'bg-slate-900 text-white border-slate-900',
+    classes: 'bg-[#C8FF00] text-[#0D0D0D] border-[#0D0D0D]',
     icon: ShieldCheck,
   },
 };
@@ -85,9 +85,9 @@ export function StatusBadge({ status, className = '' }: StatusBadgeProps) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium border rounded-md whitespace-nowrap shrink-0 ${meta.classes} ${className}`}
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold border-[1.5px] rounded-md whitespace-nowrap shrink-0 tracking-tight ${meta.classes} ${className}`}
     >
-      <Icon className="w-3.5 h-3.5 shrink-0" />
+      <Icon className="w-3 h-3 shrink-0 stroke-[2.2]" />
       <span>{meta.label}</span>
     </span>
   );

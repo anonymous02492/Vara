@@ -1,28 +1,88 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "DM Sans", system-ui, -apple-system, sans-serif;
+  --color-canvas: #F7F5F0;
+  --color-ink: #0D0D0D;
+  --color-accent: #C8FF00;
+  --color-accent-hover: #B4E600;
 }
 
 @layer base {
-  html {
+  html,
+  body {
+    background-color: #F7F5F0;
+    color: #0D0D0D;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+    letter-spacing: -0.025em;
   }
 
   button, a, select, input, textarea {
-    outline-color: #047857;
+    outline-color: #0D0D0D;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.vara-card {
+  background-color: #FFFFFF;
+  border: 1.5px solid #0D0D0D;
+  box-shadow: 3px 3px 0px #0D0D0D;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vara-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #0D0D0D;
+}
+
+.vara-surface {
+  background-color: #FFFFFF;
+  border: 1.5px solid #0D0D0D;
+}
+
+.vara-btn-accent {
+  background-color: #C8FF00;
+  color: #0D0D0D;
+  border: 1.5px solid #0D0D0D;
+  box-shadow: 3px 3px 0px #0D0D0D;
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.14s ease;
+}
+
+.vara-btn-accent:hover:not(:disabled) {
+  background-color: #B9EE00;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #0D0D0D;
+}
+
+.vara-btn-accent:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px #0D0D0D;
+}
+
+.vara-btn-ink {
+  background-color: #0D0D0D;
+  color: #FFFFFF;
+  border: 1.5px solid #0D0D0D;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.vara-btn-ink:hover:not(:disabled) {
+  background-color: #C8FF00;
+  color: #0D0D0D;
 }
 
 @keyframes vara-fade-in {
@@ -57,5 +117,9 @@
   .animate-vara-fade,
   .animate-vara-drawer {
     animation: none;
+  }
+  .vara-card:hover,
+  .vara-btn-accent:hover:not(:disabled) {
+    transform: none;
   }
 }
