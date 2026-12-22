@@ -9,34 +9,42 @@ import {
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { auth, firebaseConfigMissing, googleProvider } from '../firebase';
-import { createUserProfile, getUserProfile } from '../services/db';
+import { auth, firebaseConfigMissing, googleProvider, isAdmin as checkIsAdmin } from '../firebase';
+import {
+  createUserProfile,
+  deriveUsernameFromEmail,
+  getUserProfile,
+  isUsernameAvailable,
+  isValidUsernameFormat,
+  normalizeUsername,
+  resolveEmailByUsername,
+  syncUserEmailVerified,
+} from '../services/db';
 import type { UserProfile, UserRole } from '../types';
-
-const DEV_ROLE_KEY = 'vara_dev_role_override';
-const DEV_STORE_KEY = 'vara_dev_store_override';
 
 interface AuthContextValue {
   user: User | null;
   profile: UserProfile | null;
   userRole: UserRole;
-  actualRole: UserRole;
+  isUserAdmin: boolean;
+  isEmailVerified: boolean;
   storeId: string | null;
   loading: boolean;
   authReady: boolean;
   loginWithGoogle: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, password: string, phone?: string) => Promise<void>;
+  loginWithIdentifier: (identifier: string, password: string) => Promise<void>;
+  signupWithUsername: (username: string, email: string, password: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  refreshVerificationStatus: () => Promise<boolean>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
-  setDevRoleOverride: (role: UserRole | null, storeId?: string | null) => void;
-  devRoleOverride: UserRole | null;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -46,49 +54,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(!firebaseConfigMissing);
   const [authReady, setAuthReady] = useState<boolean>(firebaseConfigMissing);
-
-  const [devRoleOverride, setDevRoleOverrideState] = useState<UserRole | null>(() => {
-    try {
-      const saved = sessionStorage.getItem(DEV_ROLE_KEY);
-      if (saved === 'buyer' || saved === 'vendor' || saved === 'admin') return saved;
-    } catch {
-      // Ignore storage errors
-    }
-    return null;
-  });
-
-  const [devStoreOverride, setDevStoreOverrideState] = useState<string | null>(() => {
-    try {
-      return sessionStorage.getItem(DEV_STORE_KEY) || null;
-    } catch {
-      return null;
-    }
-  });
+  // Bumped whenever user.reload() refreshes emailVerified state
+  const [verificationTick, setVerificationTick] = useState(0);
 
   const loadOrCreateProfile = useCallback(async (firebaseUser: User): Promise<UserProfile | null> => {
     try {
       const existing = await getUserProfile(firebaseUser.uid);
       if (existing) {
+        // Keep Firestore emailVerified flag synced with Firebase Auth token once verified
+        if (firebaseUser.emailVerified && !existing.emailVerified) {
+          void syncUserEmailVerified(firebaseUser.uid, true).catch(() => {});
+          return { ...existing, emailVerified: true };
+        }
         return existing;
       }
+
+      const email = (firebaseUser.email || '').toLowerCase();
+      const generatedUsername = deriveUsernameFromEmail(email, firebaseUser.uid);
       const created = await createUserProfile({
         uid: firebaseUser.uid,
-        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Vara Member',
-        email: firebaseUser.email || '',
+        username: generatedUsername,
+        name: firebaseUser.displayName || generatedUsername,
+        email,
         phone: firebaseUser.phoneNumber || '',
+        emailVerified: firebaseUser.emailVerified,
       });
       return created;
     } catch (err) {
       console.error('Failed to load/create user profile:', err);
-      const fallbackRole: UserRole =
-        firebaseUser.email?.toLowerCase() === 'iadebiyi92@gmail.com' ? 'admin' : 'buyer';
+      const email = (firebaseUser.email || '').toLowerCase();
       return {
         uid: firebaseUser.uid,
-        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Vara Member',
-        email: firebaseUser.email || '',
-        role: fallbackRole,
+        username: deriveUsernameFromEmail(email, firebaseUser.uid),
+        name: firebaseUser.displayName || email.split('@')[0] || 'Vara Member',
+        email,
+        role: 'buyer',
         storeId: null,
         phone: firebaseUser.phoneNumber || '',
+        emailVerified: firebaseUser.emailVerified,
       };
     }
   }, []);
@@ -123,46 +126,96 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(prof);
   }, [loadOrCreateProfile]);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
+  const loginWithIdentifier = useCallback(
+    async (identifier: string, password: string) => {
       if (!auth) throw new Error('Firebase is not configured.');
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const trimmed = identifier.trim();
+      if (!trimmed) throw new Error('Enter your username or email address.');
+
+      let resolvedEmail = trimmed.toLowerCase();
+      if (!trimmed.includes('@')) {
+        const lookup = await resolveEmailByUsername(trimmed);
+        if (!lookup) {
+          throw new Error(`No account found with username "@${normalizeUsername(trimmed)}".`);
+        }
+        resolvedEmail = lookup;
+      }
+
+      const cred = await signInWithEmailAndPassword(auth, resolvedEmail, password);
       const prof = await loadOrCreateProfile(cred.user);
       setProfile(prof);
     },
     [loadOrCreateProfile]
   );
 
-  const signup = useCallback(
-    async (name: string, email: string, password: string, phone = '') => {
+  const signupWithUsername = useCallback(
+    async (rawUsername: string, rawEmail: string, password: string) => {
       if (!auth) throw new Error('Firebase is not configured.');
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      if (name.trim()) {
-        await updateProfile(cred.user, { displayName: name.trim() });
+      const username = normalizeUsername(rawUsername);
+      const email = rawEmail.trim().toLowerCase();
+
+      if (!isValidUsernameFormat(username)) {
+        throw new Error(
+          'Username must be 3–30 characters using lowercase letters, numbers, underscores, dots, or hyphens (no spaces).'
+        );
       }
+      if (!email.includes('@')) {
+        throw new Error('Please enter a valid email address.');
+      }
+      if (password.length < 8) {
+        throw new Error('Password must be at least 8 characters long.');
+      }
+
+      const available = await isUsernameAvailable(username);
+      if (!available) {
+        throw new Error(`Username "@${username}" is already taken. Try another one.`);
+      }
+
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(cred.user, { displayName: username });
+      await sendEmailVerification(cred.user);
+
+      // Always creates buyer role
       const created = await createUserProfile({
         uid: cred.user.uid,
-        name: name.trim() || email.split('@')[0],
-        email: email.trim(),
-        phone: phone.trim(),
+        username,
+        name: username,
+        email,
+        phone: '',
+        emailVerified: false,
       });
+
+      setUser(cred.user);
       setProfile(created);
     },
     []
   );
 
+  const resendVerificationEmail = useCallback(async () => {
+    if (!auth?.currentUser) throw new Error('Sign in first to resend verification email.');
+    await sendEmailVerification(auth.currentUser);
+  }, []);
+
+  const refreshVerificationStatus = useCallback(async (): Promise<boolean> => {
+    if (!auth?.currentUser) return false;
+    await auth.currentUser.reload();
+    const refreshedUser = auth.currentUser;
+    // Force fresh ID token so Firestore rules immediately see email_verified == true
+    if (refreshedUser.emailVerified) {
+      await refreshedUser.getIdToken(true);
+      await syncUserEmailVerified(refreshedUser.uid, true).catch(() => {});
+      setProfile((prev) => (prev ? { ...prev, emailVerified: true } : prev));
+    }
+    setUser(refreshedUser);
+    setVerificationTick((n) => n + 1);
+    return refreshedUser.emailVerified;
+  }, []);
+
   const logout = useCallback(async () => {
     if (!auth) return;
     await signOut(auth);
     setProfile(null);
-    setDevRoleOverrideState(null);
-    setDevStoreOverrideState(null);
-    try {
-      sessionStorage.removeItem(DEV_ROLE_KEY);
-      sessionStorage.removeItem(DEV_STORE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
+    setVerificationTick(0);
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -171,37 +224,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(prof);
   }, [user, loadOrCreateProfile]);
 
-  const setDevRoleOverride = useCallback((role: UserRole | null, nextStoreId?: string | null) => {
-    setDevRoleOverrideState(role);
-    const resolvedStore =
-      role === 'vendor' ? nextStoreId || 'store-gadgets' : role === null ? null : null;
-    setDevStoreOverrideState(resolvedStore);
-    try {
-      if (role) {
-        sessionStorage.setItem(DEV_ROLE_KEY, role);
-      } else {
-        sessionStorage.removeItem(DEV_ROLE_KEY);
-      }
-      if (resolvedStore) {
-        sessionStorage.setItem(DEV_STORE_KEY, resolvedStore);
-      } else {
-        sessionStorage.removeItem(DEV_STORE_KEY);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
-  const actualRole: UserRole =
-    profile?.role ||
-    (user?.email?.toLowerCase() === 'iadebiyi92@gmail.com' ? 'admin' : 'buyer');
-
-  const userRole: UserRole = devRoleOverride || actualRole;
-
-  const storeId: string | null =
-    devRoleOverride === 'vendor'
-      ? devStoreOverride || profile?.storeId || 'store-gadgets'
-      : profile?.storeId ?? (userRole === 'vendor' ? 'store-gadgets' : null);
+  const isEmailVerified = Boolean(user?.emailVerified && verificationTick >= 0);
+  const isUserAdmin = checkIsAdmin(user);
+  const userRole: UserRole = isUserAdmin ? 'admin' : profile?.role || 'buyer';
+  const storeId: string | null = profile?.storeId ?? null;
 
   return (
     <AuthContext.Provider
@@ -209,17 +235,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         profile,
         userRole,
-        actualRole,
+        isUserAdmin,
+        isEmailVerified,
         storeId,
         loading,
         authReady,
         loginWithGoogle,
-        login,
-        signup,
+        loginWithIdentifier,
+        signupWithUsername,
+        resendVerificationEmail,
+        refreshVerificationStatus,
         logout,
         refreshProfile,
-        setDevRoleOverride,
-        devRoleOverride,
       }}
     >
       {children}

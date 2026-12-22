@@ -5,12 +5,14 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
   writeBatch,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import type {
@@ -21,8 +23,8 @@ import type {
   Product,
   Store,
   StoreCategory,
+  StoreStatus,
   UserProfile,
-  UserRole,
 } from '../types';
 import { generateId, slugify } from '../utils/format';
 import { buildSeedOrders, SEED_PRODUCTS, SEED_STORES } from '../utils/seedData';
@@ -47,6 +49,56 @@ function sortByCreatedDesc<T extends { createdAt?: unknown }>(items: T[]): T[] {
   });
 }
 
+export function normalizeUsername(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function isValidUsernameFormat(username: string): boolean {
+  return /^[a-z0-9_.-]{3,30}$/.test(username);
+}
+
+// ------------------------------------------------------------------
+// Usernames (Unique Lookup)
+// ------------------------------------------------------------------
+export async function isUsernameAvailable(rawUsername: string): Promise<boolean> {
+  assertDb();
+  const username = normalizeUsername(rawUsername);
+  if (!isValidUsernameFormat(username)) return false;
+  const path = `usernames/${username}`;
+  try {
+    const snap = await getDoc(doc(db, 'usernames', username));
+    return !snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function resolveEmailByUsername(rawUsername: string): Promise<string | null> {
+  assertDb();
+  const username = normalizeUsername(rawUsername);
+  if (!isValidUsernameFormat(username)) return null;
+  const path = `usernames/${username}`;
+  try {
+    const snap = await getDoc(doc(db, 'usernames', username));
+    if (!snap.exists()) return null;
+    const data = snap.data() as { email?: string };
+    return data.email ? data.email.toLowerCase() : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export function deriveUsernameFromEmail(email: string, uid: string): string {
+  const prefix = email
+    .split('@')[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]/g, '')
+    .slice(0, 20);
+  const suffix = uid.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || '001';
+  const combined = `${prefix || 'user'}_${suffix}`.slice(0, 30);
+  return combined.length >= 3 ? combined : `user_${suffix}`;
+}
+
 // ------------------------------------------------------------------
 // Users
 // ------------------------------------------------------------------
@@ -64,29 +116,43 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
 
 export async function createUserProfile(input: {
   uid: string;
-  name: string;
+  username: string;
+  name?: string;
   email: string;
   phone?: string;
-  role?: UserRole;
-  storeId?: string | null;
+  emailVerified: boolean;
 }): Promise<UserProfile> {
   assertDb();
+  const cleanEmail = input.email.trim().toLowerCase().slice(0, 200);
+  const cleanUsername = normalizeUsername(input.username || deriveUsernameFromEmail(cleanEmail, input.uid));
   const path = `users/${input.uid}`;
-  const isBootstrappedAdmin = input.email.toLowerCase() === 'iadebiyi92@gmail.com';
-  const payload = {
+
+  // Clients ALWAYS register with role: 'buyer' and storeId: null
+  const userPayload = {
     uid: input.uid,
-    name: (input.name || 'Vara Member').trim().slice(0, 120),
-    email: input.email.trim().slice(0, 200),
-    role: (isBootstrappedAdmin ? 'admin' : input.role || 'buyer') as UserRole,
-    storeId: input.storeId ?? null,
+    username: cleanUsername,
+    name: (input.name || cleanUsername || 'Vara Member').trim().slice(0, 120),
+    email: cleanEmail,
+    role: 'buyer' as const,
+    storeId: null,
     phone: (input.phone || '').trim().slice(0, 30),
+    emailVerified: Boolean(input.emailVerified),
     createdAt: serverTimestamp(),
   };
 
   try {
-    await setDoc(doc(db, 'users', input.uid), payload);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users', input.uid), userPayload);
+    batch.set(doc(db, 'usernames', cleanUsername), {
+      uid: input.uid,
+      username: cleanUsername,
+      email: cleanEmail,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+
     return {
-      ...payload,
+      ...userPayload,
       createdAt: new Date().toISOString(),
     };
   } catch (error) {
@@ -94,11 +160,24 @@ export async function createUserProfile(input: {
   }
 }
 
-export async function updateUserRoleAdmin(uid: string, role: UserRole, storeId: string | null): Promise<void> {
+export async function syncUserEmailVerified(uid: string, emailVerified: boolean): Promise<void> {
   assertDb();
   const path = `users/${uid}`;
   try {
-    await updateDoc(doc(db, 'users', uid), { role, storeId });
+    await updateDoc(doc(db, 'users', uid), { emailVerified: Boolean(emailVerified) });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateUserRoleAdmin(uid: string, role: 'buyer' | 'vendor', storeId: string | null = null): Promise<void> {
+  assertDb();
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      role,
+      storeId: role === 'buyer' ? null : storeId,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -117,9 +196,50 @@ export async function updateUserContact(uid: string, name: string, phone: string
   }
 }
 
+export async function listAllUsersAdmin(): Promise<UserProfile[]> {
+  assertDb();
+  const path = 'users';
+  try {
+    const q = query(collection(db, path), limit(150));
+    const snap = await getDocs(q);
+    return sortByCreatedDesc(snap.docs.map((d) => d.data() as UserProfile));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export function subscribeAllUsersAdmin(
+  onData: (users: UserProfile[]) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  assertDb();
+  const path = 'users';
+  const q = query(collection(db, path), limit(150));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(sortByCreatedDesc(snap.docs.map((d) => d.data() as UserProfile)));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
+}
+
 // ------------------------------------------------------------------
 // Stores
 // ------------------------------------------------------------------
+export function getEffectiveStoreStatus(store: Store): StoreStatus {
+  if (store.status === 'pending' || store.status === 'approved' || store.status === 'suspended') {
+    return store.status;
+  }
+  return store.isApproved ? 'approved' : 'pending';
+}
+
 export async function listApprovedStores(): Promise<Store[]> {
   assertDb();
   const path = 'stores';
@@ -136,12 +256,34 @@ export async function listAllStoresAdmin(): Promise<Store[]> {
   assertDb();
   const path = 'stores';
   try {
-    const q = query(collection(db, path), limit(100));
+    const q = query(collection(db, path), limit(150));
     const snap = await getDocs(q);
     return sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as Store), id: d.id })));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export function subscribeAllStoresAdmin(
+  onData: (stores: Store[]) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  assertDb();
+  const path = 'stores';
+  const q = query(collection(db, path), limit(150));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as Store), id: d.id }))));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
 }
 
 export async function getStoreById(storeId: string): Promise<Store | null> {
@@ -156,13 +298,40 @@ export async function getStoreById(storeId: string): Promise<Store | null> {
   }
 }
 
-export async function toggleStoreApproval(storeId: string, isApproved: boolean): Promise<void> {
+export async function updateStoreStatusAdmin(storeId: string, status: StoreStatus): Promise<void> {
   assertDb();
   const path = `stores/${storeId}`;
   try {
-    await updateDoc(doc(db, 'stores', storeId), { isApproved });
+    await updateDoc(doc(db, 'stores', storeId), {
+      status,
+      isApproved: status === 'approved',
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleStoreApproval(storeId: string, isApproved: boolean): Promise<void> {
+  return updateStoreStatusAdmin(storeId, isApproved ? 'approved' : 'suspended');
+}
+
+export async function toggleStoreVerifiedAdmin(storeId: string, isVerified: boolean): Promise<void> {
+  assertDb();
+  const path = `stores/${storeId}`;
+  try {
+    await updateDoc(doc(db, 'stores', storeId), { isVerified: Boolean(isVerified) });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteStoreAdmin(storeId: string): Promise<void> {
+  assertDb();
+  const path = `stores/${storeId}`;
+  try {
+    await deleteDoc(doc(db, 'stores', storeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -190,6 +359,7 @@ export async function createStore(input: {
   const id = generateId('store');
   const path = `stores/${id}`;
   const slug = slugify(input.name) || id;
+  const approved = Boolean(input.isApproved ?? false);
   const payload = {
     id,
     ownerId: input.ownerId,
@@ -198,7 +368,9 @@ export async function createStore(input: {
     category: input.category,
     description: input.description.trim().slice(0, 500),
     location: input.location.trim().slice(0, 160),
-    isApproved: Boolean(input.isApproved ?? false),
+    isApproved: approved,
+    isVerified: approved,
+    status: (approved ? 'approved' : 'pending') as StoreStatus,
     isOpen: true,
     logoUrl: input.logoUrl.slice(0, 500),
     bannerUrl: input.bannerUrl.slice(0, 500),
@@ -226,6 +398,28 @@ export async function listProducts(maxItems = 100): Promise<Product[]> {
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export function subscribeAllProductsAdmin(
+  onData: (products: Product[]) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  assertDb();
+  const path = 'products';
+  const q = query(collection(db, path), limit(250));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as Product), id: d.id }))));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
 }
 
 export async function listProductsByStore(storeId: string): Promise<Product[]> {
@@ -354,8 +548,8 @@ export async function createOrder(input: {
   const payload = {
     id,
     buyerId: input.buyerId,
-    buyerName: (input.buyerName || 'Campus Buyer').trim().slice(0, 120),
-    buyerEmail: input.buyerEmail.trim().slice(0, 200),
+    buyerName: (input.buyerName || 'Vara Buyer').trim().slice(0, 120),
+    buyerEmail: input.buyerEmail.trim().toLowerCase().slice(0, 200),
     buyerPhone: input.buyerPhone.trim().slice(0, 30),
     items: safeItems,
     storeIds,
@@ -403,12 +597,34 @@ export async function listAllOrdersAdmin(): Promise<Order[]> {
   assertDb();
   const path = 'orders';
   try {
-    const q = query(collection(db, path), limit(150));
+    const q = query(collection(db, path), limit(200));
     const snap = await getDocs(q);
     return sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as Order), id: d.id })));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export function subscribeAllOrdersAdmin(
+  onData: (orders: Order[]) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  assertDb();
+  const path = 'orders';
+  const q = query(collection(db, path), limit(200));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as Order), id: d.id }))));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
 }
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<void> {
@@ -422,7 +638,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
 }
 
 // ------------------------------------------------------------------
-// Dev-Only Seeder (Triggered explicitly from Dev Tools panel)
+// Admin-Only Seeder
 // ------------------------------------------------------------------
 export async function seedSampleMarketplace(currentUser: {
   uid: string;
@@ -436,6 +652,8 @@ export async function seedSampleMarketplace(currentUser: {
     for (const store of SEED_STORES) {
       batch.set(doc(db, 'stores', store.id), {
         ...store,
+        status: 'approved',
+        isVerified: true,
         ownerId: currentUser.uid || store.ownerId,
         createdAt: serverTimestamp(),
       });

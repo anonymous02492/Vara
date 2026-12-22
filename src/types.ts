@@ -2,6 +2,8 @@ export type UserRole = 'buyer' | 'vendor' | 'admin';
 
 export type StoreCategory = 'Gadgets' | 'Cosmetics' | 'Services';
 
+export type StoreStatus = 'pending' | 'approved' | 'suspended';
+
 export type OrderStatus = 'pending' | 'ready' | 'completed' | 'cancelled';
 
 export type DeliveryOption = 'pickup' | 'campus_delivery';
@@ -10,11 +12,13 @@ export type PaymentStatus = 'paid_simulated' | 'pending';
 
 export interface UserProfile {
   uid: string;
+  username: string;
   name: string;
   email: string;
   role: UserRole;
   storeId: string | null;
   phone: string;
+  emailVerified: boolean;
   createdAt?: unknown;
 }
 
@@ -27,6 +31,8 @@ export interface Store {
   description: string;
   location: string;
   isApproved: boolean;
+  isVerified?: boolean;
+  status?: StoreStatus;
   isOpen: boolean;
   logoUrl: string;
   bannerUrl: string;

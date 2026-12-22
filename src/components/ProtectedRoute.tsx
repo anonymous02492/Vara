@@ -1,17 +1,35 @@
+import { useEffect, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import type { UserRole } from '../types';
-import type { ReactNode } from 'react';
+import { VerifyEmailScreen } from './VerifyEmailScreen';
 
 interface ProtectedRouteProps {
   children: ReactNode;
   allowedRoles?: UserRole[];
+  requireAdmin?: boolean;
+  requireVerified?: boolean;
 }
 
-export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const { user, userRole, loading } = useAuth();
+export function ProtectedRoute({
+  children,
+  allowedRoles,
+  requireAdmin = false,
+  requireVerified = true,
+}: ProtectedRouteProps) {
+  const { user, userRole, isUserAdmin, isEmailVerified, loading } = useAuth();
+  const { showToast } = useToast();
   const location = useLocation();
+
+  const unauthorizedAdmin = !loading && requireAdmin && (!user || !isUserAdmin);
+
+  useEffect(() => {
+    if (unauthorizedAdmin) {
+      showToast('Unauthorized access', 'error');
+    }
+  }, [unauthorizedAdmin, showToast]);
 
   if (loading) {
     return (
@@ -29,28 +47,37 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     );
   }
 
+  // Strict single-admin lockdown: redirect everyone else immediately to /
+  if (requireAdmin && (!user || !isUserAdmin)) {
+    return <Navigate to="/" replace />;
+  }
+
   if (!user) {
     return <Navigate to="/auth" state={{ from: location.pathname }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(userRole)) {
+  if (requireVerified && !isEmailVerified) {
+    return (
+      <main className="min-h-[calc(100vh-4rem)] bg-[#F7F5F0] pb-24">
+        <VerifyEmailScreen />
+      </main>
+    );
+  }
+
+  if (allowedRoles && !allowedRoles.includes(userRole) && !(isUserAdmin && allowedRoles.includes('admin'))) {
     return (
       <div className="max-w-lg mx-auto px-4 py-20 text-center pb-28">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] text-[#0D0D0D] mb-4">
+        <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#0A0A0A] text-[#C8FF00] mb-4">
           <Lock className="w-5 h-5" />
         </div>
-        <h1 className="text-2xl font-extrabold text-[#0D0D0D]">Access Restricted</h1>
+        <h1 className="text-2xl font-extrabold text-[#0A0A0A]">Access Restricted</h1>
         <p className="mt-2 text-sm text-[#525252] leading-relaxed">
-          Your current active role is <strong className="text-[#0D0D0D]">{userRole}</strong>. This
-          area requires{' '}
-          <strong className="text-[#0D0D0D]">{allowedRoles.join(' or ')}</strong> permissions. Switch
-          roles in the Dev Tools bar at the bottom right to test this view.
+          Your account role is <strong className="text-[#0A0A0A]">{userRole}</strong>. This area
+          requires <strong className="text-[#0A0A0A]">{allowedRoles.join(' or ')}</strong>{' '}
+          permissions.
         </p>
         <div className="mt-6 flex items-center justify-center gap-3">
-          <Link
-            to="/"
-            className="vara-btn-accent px-5 py-2.5 text-sm font-extrabold rounded-lg"
-          >
+          <Link to="/" className="vara-btn-accent px-5 py-2.5 text-sm font-extrabold rounded-lg">
             Explore Marketplace
           </Link>
         </div>

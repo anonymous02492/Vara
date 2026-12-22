@@ -59,7 +59,7 @@ interface HomeProps {
 }
 
 export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }: HomeProps) {
-  const { user, profile } = useAuth();
+  const { user, profile, isUserAdmin } = useAuth();
   const { addItem, openDrawer } = useCart();
   const { showToast } = useToast();
 
@@ -149,8 +149,8 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
   };
 
   const handleInlineSeed = async () => {
-    if (!user) {
-      showToast('Please sign in first to seed sample sellers and listings.', 'error');
+    if (!user || !isUserAdmin) {
+      showToast('Unauthorized access', 'error');
       return;
     }
     setSeeding(true);
@@ -338,12 +338,14 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
             </h3>
             <p className="mt-1.5 text-sm text-[#525252] max-w-md mx-auto">
               {stores.length === 0
-                ? 'Seed the sample marketplace with 3 verified sellers and 12 products & services to explore every flow right away.'
+                ? isUserAdmin
+                  ? 'Seed the sample marketplace with 3 verified sellers and 12 products & services to explore every flow right away.'
+                  : 'New verified stores and independent sellers are being onboarded. Check back soon.'
                 : 'Try clearing your search term or selecting another category chip.'}
             </p>
             {stores.length === 0 ? (
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                {user ? (
+              isUserAdmin ? (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={handleInlineSeed}
@@ -352,16 +354,8 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
                   >
                     {seeding ? 'Seeding...' : 'Seed 3 Verified Sellers & 12 Listings'}
                   </button>
-                ) : (
-                  <Link
-                    to="/auth"
-                    className="vara-btn-accent inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold rounded-lg"
-                  >
-                    <span>Sign In to Seed Data</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                )}
-              </div>
+                </div>
+              ) : null
             ) : (
               <button
                 type="button"
@@ -459,7 +453,9 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
             </p>
             <p className="mt-1 text-sm text-[#525252]">
               {products.length === 0
-                ? 'Seed the sample sellers above to load 12 curated products and services.'
+                ? isUserAdmin
+                  ? 'Seed the sample sellers above to load 12 curated products and services.'
+                  : 'Listings will appear here once verified sellers publish their catalogs.'
                 : 'Try a different keyword or select another category chip.'}
             </p>
             {(searchQuery || activeCategory !== 'All') && (

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, MapPin, ShoppingBag, Store, Truck } from 'lucide-react';
 import { SafeImage } from '../components/SafeImage';
+import { VerifyEmailScreen } from '../components/VerifyEmailScreen';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -11,7 +12,7 @@ import type { DeliveryOption } from '../types';
 import { formatNaira } from '../utils/format';
 
 export function Checkout() {
-  const { user, profile } = useAuth();
+  const { user, profile, isEmailVerified } = useAuth();
   const { groupedByStore, items, subtotal, clearCart } = useCart();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -23,6 +24,17 @@ export function Checkout() {
 
   const deliveryFee = deliveryOption === 'campus_delivery' ? 1000 : 0;
   const grandTotal = subtotal + deliveryFee;
+
+  if (user && !isEmailVerified) {
+    return (
+      <main className="min-h-[calc(100vh-4rem)] bg-[#F7F5F0] pb-24">
+        <VerifyEmailScreen
+          title="Verify Email to Checkout"
+          subtitle="For buyer and seller safety, please verify your email address before placing an order."
+        />
+      </main>
+    );
+  }
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();

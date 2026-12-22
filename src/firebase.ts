@@ -79,6 +79,17 @@ export const db = dbInstance as Firestore;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+export const ADMIN_EMAIL = 'iadebiyi92@gmail.com';
+
+export function isAdmin(
+  user: { email?: string | null; emailVerified?: boolean | null } | null | undefined
+): boolean {
+  return (
+    user?.email?.toLowerCase() === ADMIN_EMAIL &&
+    user?.emailVerified === true
+  );
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,

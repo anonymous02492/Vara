@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, MailWarning } from 'lucide-react';
 import { CartDrawer } from './components/CartDrawer';
 import { DevToolsBar } from './components/DevToolsBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastContainer } from './components/Toast';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
-import { ToastProvider } from './context/ToastContext';
-import { firebaseConfigMissing } from './firebase';
+import { ToastProvider, useToast } from './context/ToastContext';
+import { firebaseConfigMissing, getFriendlyErrorMessage } from './firebase';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { Auth } from './pages/Auth';
 import { Checkout } from './pages/Checkout';
@@ -19,16 +19,86 @@ import { OrderHistory } from './pages/OrderHistory';
 import { StoreProfile } from './pages/StoreProfile';
 import { VendorDashboard } from './pages/VendorDashboard';
 
+function VerificationBanner() {
+  const { user, isEmailVerified, resendVerificationEmail, refreshVerificationStatus } = useAuth();
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+
+  if (!user || isEmailVerified) return null;
+
+  const handleRefresh = async () => {
+    setBusy(true);
+    try {
+      const ok = await refreshVerificationStatus();
+      showToast(
+        ok ? 'Email verified! Full access unlocked.' : 'Not verified yet. Check your inbox first.',
+        ok ? 'success' : 'info'
+      );
+    } catch (error) {
+      showToast(getFriendlyErrorMessage(error, 'Could not refresh status.'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setBusy(true);
+    try {
+      await resendVerificationEmail();
+      showToast('Verification email resent.', 'success');
+    } catch (error) {
+      showToast(getFriendlyErrorMessage(error, 'Failed to resend email.'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      role="status"
+      className="bg-[#0A0A0A] text-[#F7F5F0] border-b border-[#C8FF00] px-4 py-2.5"
+    >
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+        <div className="flex items-center gap-2">
+          <MailWarning className="w-4 h-4 text-[#C8FF00] shrink-0" />
+          <span>
+            Verify <strong>{user.email}</strong> to unlock checkout and seller tools.
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleResend()}
+            className="px-2.5 py-1 text-xs font-bold border border-white/30 rounded hover:border-[#C8FF00] hover:text-[#C8FF00] disabled:opacity-50 cursor-pointer"
+          >
+            Resend
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleRefresh()}
+            className="px-2.5 py-1 text-xs font-extrabold bg-[#C8FF00] text-[#0A0A0A] rounded hover:bg-[#B9EE00] disabled:opacity-50 cursor-pointer"
+          >
+            I've Verified
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MarketplaceShell() {
+  const { isUserAdmin } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0D0D0D]">
+    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0A0A0A]">
       {firebaseConfigMissing && (
         <div
           role="alert"
-          className="bg-[#FFF3CD] border-b-[1.5px] border-[#0D0D0D] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#0D0D0D] flex items-center justify-center gap-2"
+          className="bg-[#FFF3CD] border-b-[1.5px] border-[#0A0A0A] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#0A0A0A] flex items-center justify-center gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
@@ -39,6 +109,7 @@ function MarketplaceShell() {
       )}
 
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+      <VerificationBanner />
 
       <div className="flex-1 w-full overflow-x-hidden">
         <Routes>
@@ -58,7 +129,7 @@ function MarketplaceShell() {
           <Route
             path="/orders"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requireVerified={false}>
                 <OrderHistory />
               </ProtectedRoute>
             }
@@ -66,7 +137,7 @@ function MarketplaceShell() {
           <Route
             path="/vendor"
             element={
-              <ProtectedRoute allowedRoles={['vendor', 'admin']}>
+              <ProtectedRoute allowedRoles={['vendor', 'admin']} requireVerified>
                 <VendorDashboard />
               </ProtectedRoute>
             }
@@ -74,7 +145,7 @@ function MarketplaceShell() {
           <Route
             path="/admin"
             element={
-              <ProtectedRoute allowedRoles={['admin']}>
+              <ProtectedRoute requireAdmin>
                 <AdminDashboard />
               </ProtectedRoute>
             }
@@ -84,7 +155,7 @@ function MarketplaceShell() {
             path="*"
             element={
               <main className="max-w-lg mx-auto px-4 py-24 text-center pb-28">
-                <h1 className="text-2xl font-extrabold text-[#0D0D0D]">Page not found</h1>
+                <h1 className="text-2xl font-extrabold text-[#0A0A0A]">Page not found</h1>
                 <p className="mt-2 text-sm text-[#525252]">
                   The page you requested does not exist on Vara.
                 </p>
@@ -100,7 +171,7 @@ function MarketplaceShell() {
         </Routes>
       </div>
 
-      <footer className="border-t-[1.5px] border-[#0D0D0D] bg-[#0D0D0D] text-white pb-24 md:pb-10 pt-8">
+      <footer className="border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-[#F7F5F0] pb-24 md:pb-10 pt-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-2">
             <span className="text-base font-extrabold tracking-tight text-white">Vara</span>
@@ -111,7 +182,9 @@ function MarketplaceShell() {
             <Link to="/" className="hover:text-[#C8FF00]">Marketplace</Link>
             <Link to="/orders" className="hover:text-[#C8FF00]">Orders</Link>
             <Link to="/vendor" className="hover:text-[#C8FF00]">Vendor Portal</Link>
-            <Link to="/admin" className="hover:text-[#C8FF00]">Admin</Link>
+            {isUserAdmin && (
+              <Link to="/admin" className="hover:text-[#C8FF00]">Admin</Link>
+            )}
           </div>
         </div>
       </footer>

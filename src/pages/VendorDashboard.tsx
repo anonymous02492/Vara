@@ -319,7 +319,7 @@ export function VendorDashboard() {
           <StoreIcon className="w-7 h-7 text-[#0D0D0D] mx-auto mb-3" />
           <p className="text-base font-extrabold text-[#0D0D0D]">Seller not found</p>
           <p className="mt-1 text-sm text-[#525252]">
-            Seed the sample marketplace in Dev Tools to populate your seller dashboard.
+            No storefront is assigned to your account yet. Contact the marketplace administrator for approval.
           </p>
         </div>
       ) : tab === 'products' ? (

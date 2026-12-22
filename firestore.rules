@@ -1,14 +1,13 @@
 rules_version = '2';
 
-// Project Vara — Hardened Cloud Firestore Security Rules
-// Bootstrapped Admin: iadebiyi92@gmail.com (requires email_verified == true)
-// IMPORTANT: Review and harden these rules further before broad public launch.
+// Vara — Hardened Cloud Firestore Security Rules
+// Single-Admin Lockdown: ONLY iadebiyi92@gmail.com with email_verified == true
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // ------------------------------------------------------------------
-    // Pillar 0: Global Default-Deny Safety Net
+    // Global Default-Deny Safety Net
     // ------------------------------------------------------------------
     match /{document=**} {
       allow read, write: if false;
@@ -25,11 +24,25 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == 'iadebiyi92@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
     function isValidId(id) {
       return id is string
         && id.size() >= 1
         && id.size() <= 128
         && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(username) {
+      return username is string
+        && username.size() >= 3
+        && username.size() <= 30
+        && username.matches('^[a-z0-9_.-]+$');
     }
 
     function incoming() {
@@ -40,42 +53,43 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isAdmin() {
-      return isEmailVerified() && (
-        request.auth.token.email == 'iadebiyi92@gmail.com' ||
-        (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-        )
-      );
-    }
-
     function isStoreOwner(storeId) {
-      return isSignedIn()
+      return isEmailVerified()
         && isValidId(storeId)
         && exists(/databases/$(database)/documents/stores/$(storeId))
         && get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == request.auth.uid;
     }
 
     function hasVendorStore(storeId) {
-      return isSignedIn()
+      return isEmailVerified()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'vendor'
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId == storeId;
     }
 
     // ------------------------------------------------------------------
-    // Entity Validation Blueprints (Anti-Update-Gap)
+    // Entity Validation Blueprints
     // ------------------------------------------------------------------
     function isValidUser(data) {
-      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'storeId', 'phone', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'name', 'email', 'role', 'storeId', 'phone', 'createdAt'])
+      return data.keys().hasAll(['uid', 'username', 'name', 'email', 'role', 'storeId', 'phone', 'emailVerified', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'name', 'email', 'role', 'storeId', 'phone', 'emailVerified', 'createdAt'])
         && isValidId(data.uid)
+        && isValidUsername(data.username)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && data.role in ['buyer', 'vendor', 'admin']
         && (data.storeId == null || isValidId(data.storeId))
         && data.phone is string && data.phone.size() <= 30
+        && data.emailVerified is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsernameDoc(data) {
+      return data.keys().hasAll(['uid', 'email', 'username', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'username', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidUsername(data.username)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && data.createdAt is timestamp;
     }
 
@@ -86,7 +100,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'slug', 'category', 'description',
-          'location', 'isApproved', 'isOpen', 'logoUrl', 'bannerUrl', 'createdAt'
+          'location', 'isApproved', 'isVerified', 'status', 'isOpen',
+          'logoUrl', 'bannerUrl', 'createdAt'
         ])
         && isValidId(data.id)
         && isValidId(data.ownerId)
@@ -96,6 +111,8 @@ service cloud.firestore {
         && data.description is string && data.description.size() >= 5 && data.description.size() <= 500
         && data.location is string && data.location.size() >= 2 && data.location.size() <= 160
         && data.isApproved is bool
+        && (!('isVerified' in data) || data.isVerified is bool)
+        && (!('status' in data) || data.status in ['pending', 'approved', 'suspended'])
         && data.isOpen is bool
         && data.logoUrl is string && data.logoUrl.size() <= 500
         && data.bannerUrl is string && data.bannerUrl.size() <= 500
@@ -154,36 +171,57 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // /users/{uid} — PII Isolated (Owner or Admin only)
+    // /usernames/{username} — Unique lookup for username login (NO list scraping)
+    // ------------------------------------------------------------------
+    match /usernames/{username} {
+      allow get: if isValidUsername(username);
+      allow list: if false;
+
+      allow create: if isValidUsername(username)
+        && isSignedIn()
+        && isValidUsernameDoc(incoming())
+        && incoming().username == username
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{uid} — PII Isolated (Owner or verified single Admin only)
     // ------------------------------------------------------------------
     match /users/{uid} {
       allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
 
+      // Clients ALWAYS register as role == 'buyer' and storeId == null
       allow create: if isValidId(uid)
         && isSignedIn()
         && isValidUser(incoming())
         && incoming().uid == uid
         && incoming().uid == request.auth.uid
-        && incoming().createdAt == request.time
-        && (
-          isAdmin() ||
-          (incoming().role == 'buyer' && incoming().storeId == null)
-        );
+        && incoming().role == 'buyer'
+        && incoming().storeId == null
+        && incoming().email == request.auth.token.email.lower()
+        && incoming().emailVerified == (request.auth.token.email_verified == true)
+        && incoming().createdAt == request.time;
 
       allow update: if isValidId(uid)
         && isSignedIn()
         && isValidUser(incoming())
         && incoming().uid == existing().uid
         && incoming().email == existing().email
+        && incoming().username == existing().username
         && incoming().createdAt == existing().createdAt
         && (
-          isAdmin() ||
+          (isAdmin() && incoming().role in ['buyer', 'vendor'] && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'storeId', 'emailVerified', 'name', 'phone'])) ||
           (
             request.auth.uid == uid &&
             incoming().role == existing().role &&
             incoming().storeId == existing().storeId &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone'])
+            incoming().emailVerified == (request.auth.token.email_verified == true) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'emailVerified'])
           )
         );
 
@@ -205,7 +243,7 @@ service cloud.firestore {
         || isAdmin();
 
       allow create: if isValidId(storeId)
-        && isSignedIn()
+        && isEmailVerified()
         && isValidStore(incoming())
         && incoming().id == storeId
         && incoming().createdAt == request.time
@@ -215,7 +253,7 @@ service cloud.firestore {
         );
 
       allow update: if isValidId(storeId)
-        && isSignedIn()
+        && isEmailVerified()
         && isValidStore(incoming())
         && incoming().id == existing().id
         && incoming().ownerId == existing().ownerId
@@ -223,7 +261,7 @@ service cloud.firestore {
         && (
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
             'name', 'slug', 'category', 'description', 'location',
-            'isApproved', 'isOpen', 'logoUrl', 'bannerUrl'
+            'isApproved', 'isVerified', 'status', 'isOpen', 'logoUrl', 'bannerUrl'
           ])) ||
           (
             existing().ownerId == request.auth.uid &&
@@ -238,14 +276,14 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // /products/{productId} — Public read; Vendor Owner or Admin write
+    // /products/{productId} — Public read; Verified Owner or Admin write
     // ------------------------------------------------------------------
     match /products/{productId} {
       allow get: if isValidId(productId);
       allow list: if true;
 
       allow create: if isValidId(productId)
-        && isSignedIn()
+        && isEmailVerified()
         && isValidProduct(incoming())
         && incoming().id == productId
         && incoming().createdAt == request.time
@@ -257,7 +295,7 @@ service cloud.firestore {
         );
 
       allow update: if isValidId(productId)
-        && isSignedIn()
+        && isEmailVerified()
         && isValidProduct(incoming())
         && incoming().id == existing().id
         && incoming().storeId == existing().storeId
@@ -274,7 +312,7 @@ service cloud.firestore {
         );
 
       allow delete: if isValidId(productId)
-        && isSignedIn()
+        && isEmailVerified()
         && (
           isAdmin() ||
           isStoreOwner(existing().storeId) ||
@@ -283,7 +321,7 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // /orders/{orderId} — Buyer, Involved Vendor(s), or Admin only
+    // /orders/{orderId} — Verified Buyer, Involved Vendor(s), or Admin only
     // ------------------------------------------------------------------
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isSignedIn() && (
@@ -305,7 +343,7 @@ service cloud.firestore {
       );
 
       allow create: if isValidId(orderId)
-        && isSignedIn()
+        && isEmailVerified()
         && isValidOrder(incoming())
         && incoming().id == orderId
         && incoming().createdAt == request.time
@@ -316,7 +354,7 @@ service cloud.firestore {
         );
 
       allow update: if isValidId(orderId)
-        && isSignedIn()
+        && isEmailVerified()
         && isValidOrder(incoming())
         && incoming().id == existing().id
         && incoming().buyerId == existing().buyerId
@@ -324,18 +362,15 @@ service cloud.firestore {
         && (
           isAdmin() ||
           (
-            // Terminal state lock for non-admins
             existing().status != 'completed' &&
             existing().status != 'cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
             (
-              // Buyer may cancel a pending order
               (
                 existing().buyerId == request.auth.uid &&
                 existing().status == 'pending' &&
                 incoming().status == 'cancelled'
               ) ||
-              // Vendor involved in order may advance status: pending -> ready -> completed
               (
                 exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
                 get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId in existing().storeIds &&
