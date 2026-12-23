@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckSquare, MapPin, Search, ShieldCheck, ShoppingBag, Sparkles, Store as StoreIcon } from 'lucide-react';
 import { HolidayEffects } from '../components/HolidayEffects';
 import { ProductCard } from '../components/ProductCard';
@@ -15,7 +15,7 @@ import { listApprovedStores, listProducts, seedSampleMarketplace } from '../serv
 import type { Product, Store } from '../types';
 import type { VaraPin } from '../types/varaView';
 import type { HolidayTheme } from '../utils/holidayTheme';
-import { VARA_IMAGES } from '../utils/format';
+import { VARA_IMAGES, formatNaira } from '../utils/format';
 
 type CategoryFilter =
   | 'All'
@@ -73,6 +73,7 @@ export function Home({
   const { user, profile, isUserAdmin } = useAuth();
   const { addItem, addItems, openDrawer } = useCart();
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const [stores, setStores] = useState<Store[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -163,19 +164,37 @@ export function Home({
     );
   };
 
+  const selectedProducts = useMemo(
+    () =>
+      products.filter(
+        (p) => selectedProductIds.includes(p.id) && p.isAvailable && p.stock > 0
+      ),
+    [products, selectedProductIds]
+  );
+
+  const selectedProductsTotal = useMemo(
+    () => selectedProducts.reduce((sum, p) => sum + p.price, 0),
+    [selectedProducts]
+  );
+
   const handleAddSelectedToCart = () => {
-    const picked = products.filter(
-      (p) => selectedProductIds.includes(p.id) && p.isAvailable && p.stock > 0
-    );
-    if (picked.length === 0) return;
-    addItems(picked);
+    if (selectedProducts.length === 0) return;
+    addItems(selectedProducts);
     showToast(
-      `Added ${picked.length} ${picked.length === 1 ? 'item' : 'items'} to cart.`,
+      `Added ${selectedProducts.length} ${selectedProducts.length === 1 ? 'item' : 'items'} to cart.`,
       'success'
     );
     setSelectedProductIds([]);
     setMultiSelectMode(false);
     openDrawer();
+  };
+
+  const handleBuySelectedNow = () => {
+    if (selectedProducts.length === 0) return;
+    addItems(selectedProducts);
+    setSelectedProductIds([]);
+    setMultiSelectMode(false);
+    navigate('/checkout');
   };
 
   const handleModalAdd = (product: Product, quantity: number) => {
@@ -228,7 +247,7 @@ export function Home({
   };
 
   return (
-    <main className="pb-28 md:pb-24">
+    <main className={selectedProducts.length > 0 ? 'pb-44 md:pb-32' : 'pb-28 md:pb-24'}>
       {/* Compact High-Contrast Hero — keeps search, filters & listings above the fold */}
       <section
         style={
@@ -612,16 +631,30 @@ export function Home({
 
       <VaraView onFilterListings={handleFilterFromPin} />
 
-      {/* Floating Bulk Add-to-Cart Bar (above mobile bottom nav) */}
-      {selectedProductIds.length > 0 && (
+      {/* Sticky Mobile-Safe Bulk Buy Bar (cleanly above bottom nav at z-40) */}
+      {selectedProducts.length > 0 && (
         <div
           role="region"
-          aria-label="Bulk add selected items"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md bg-[#0D0D0D] text-white border-[1.5px] border-emerald-500 shadow-lg shadow-emerald-500/20 rounded-xl px-4 py-3 flex items-center justify-between gap-3 animate-vara-fade"
+          aria-label="Bulk add or buy selected items"
+          className="fixed bottom-16 md:bottom-5 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-40 md:w-[calc(100%-2rem)] md:max-w-xl bg-[#0D0D0D] text-white border-t-[1.5px] md:border-[1.5px] border-emerald-500 shadow-lg shadow-emerald-500/20 md:rounded-xl px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-vara-fade"
         >
-          <span className="text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap">
-            {selectedProductIds.length} selected
-          </span>
+          <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0">
+            <span className="text-xs sm:text-sm font-extrabold tabular-nums truncate">
+              {selectedProducts.length}{' '}
+              {selectedProducts.length === 1 ? 'item' : 'items'} selected • Total{' '}
+              {formatNaira(selectedProductsTotal)}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedProductIds([]);
+                setMultiSelectMode(false);
+              }}
+              className="sm:hidden text-xs font-bold text-[#D4D4D4] hover:text-white active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Clear
+            </button>
+          </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -629,20 +662,24 @@ export function Home({
                 setSelectedProductIds([]);
                 setMultiSelectMode(false);
               }}
-              className="px-2.5 py-1.5 text-xs font-bold text-[#D4D4D4] hover:text-white active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+              className="hidden sm:inline-flex min-h-[40px] items-center px-2.5 py-1.5 text-xs font-bold text-[#D4D4D4] hover:text-white active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
             >
               Clear
             </button>
             <button
               type="button"
               onClick={handleAddSelectedToCart}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-white bg-emerald-600 border border-emerald-400 rounded-lg hover:bg-emerald-500 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+              className="flex-1 sm:flex-initial min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-white bg-emerald-600 border border-emerald-400 rounded-lg hover:bg-emerald-500 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>
-                Add {selectedProductIds.length}{' '}
-                {selectedProductIds.length === 1 ? 'item' : 'items'} to cart
-              </span>
+              <span>Add {selectedProducts.length} to cart</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBuySelectedNow}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-[#0D0D0D] bg-[#C8FF00] border border-[#0D0D0D] rounded-lg hover:bg-[#B9EE00] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            >
+              <span>Buy {selectedProducts.length} now</span>
             </button>
           </div>
         </div>

@@ -46,6 +46,7 @@ export function CartDrawer() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
+  const [selectMode, setSelectMode] = useState(false);
   const [selectedCartIds, setSelectedCartIds] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -58,6 +59,9 @@ export function CartDrawer() {
       const next = prev.filter((id) => validIds.has(id));
       return next.length === prev.length ? prev : next;
     });
+    if (items.length === 0) {
+      setSelectMode(false);
+    }
   }, [items]);
 
   // Reset confirmation modal when the drawer closes
@@ -123,11 +127,26 @@ export function CartDrawer() {
   };
 
   const toggleSelectAll = () => {
+    setSelectMode(true);
     if (allSelected) {
       setSelectedCartIds([]);
     } else {
       setSelectedCartIds(allProductIds);
     }
+  };
+
+  const handleToggleSelectMode = () => {
+    if (selectMode) {
+      setSelectMode(false);
+      setSelectedCartIds([]);
+    } else {
+      setSelectMode(true);
+    }
+  };
+
+  const clearSelection = () => {
+    setSelectedCartIds([]);
+    setSelectMode(false);
   };
 
   // Every destructive trigger ONLY sets pendingDelete (zero direct deletion anywhere here)
@@ -150,7 +169,7 @@ export function CartDrawer() {
     updateQuantity(item.productId, item.quantity - 1);
   };
 
-  const requestRemoveSelected = () => {
+  const requestDeleteSelected = () => {
     if (selectedCartIds.length === 0) return;
     setPendingDelete({ type: 'selected', ids: [...selectedCartIds] });
   };
@@ -174,12 +193,14 @@ export function CartDrawer() {
       const count = pendingDelete.ids.length;
       removeItems(pendingDelete.ids);
       setSelectedCartIds([]);
+      setSelectMode(false);
       setPendingDelete(null);
-      showToast(`Removed ${count} ${count === 1 ? 'item' : 'items'} from cart`, 'info');
+      showToast(`Deleted ${count} ${count === 1 ? 'item' : 'items'} from cart`, 'info');
       return;
     }
     clearCart();
     setSelectedCartIds([]);
+    setSelectMode(false);
     setPendingDelete(null);
     showToast('Cart cleared', 'info');
   };
@@ -203,7 +224,7 @@ export function CartDrawer() {
               className="w-full max-w-sm bg-white border-[1.5px] border-[#0D0D0D] shadow-[6px_6px_0px_#0D0D0D] rounded-xl p-5 animate-vara-fade"
             >
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -222,15 +243,22 @@ export function CartDrawer() {
                       </>
                     ) : pendingDelete.type === 'selected' ? (
                       <>
-                        Do you want to remove{' '}
+                        Delete{' '}
                         <strong className="text-[#0D0D0D]">
-                          {pendingDelete.ids.length} selected{' '}
-                          {pendingDelete.ids.length === 1 ? 'item' : 'items'}
-                        </strong>
-                        ?
+                          {pendingDelete.ids.length === 1
+                            ? '1 selected item'
+                            : `all ${pendingDelete.ids.length} selected items`}
+                        </strong>{' '}
+                        from your cart?
                       </>
                     ) : (
-                      'Do you want to clear your entire cart?'
+                      <>
+                        Delete{' '}
+                        <strong className="text-[#0D0D0D]">
+                          all {items.length} {items.length === 1 ? 'item' : 'items'}
+                        </strong>{' '}
+                        from your cart?
+                      </>
                     )}
                   </p>
                 </div>
@@ -260,7 +288,7 @@ export function CartDrawer() {
                   ref={cancelBtnRef}
                   type="button"
                   onClick={() => setPendingDelete(null)}
-                  className="min-h-[40px] px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#F7F5F0] transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D]"
+                  className="min-h-[44px] px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#F7F5F0] transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D]"
                 >
                   Cancel
                 </button>
@@ -268,9 +296,9 @@ export function CartDrawer() {
                   ref={confirmBtnRef}
                   type="button"
                   onClick={handleConfirmDelete}
-                  className="min-h-[40px] px-4 py-2 text-sm font-extrabold text-white bg-red-600 border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-red-700 transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D]"
+                  className="min-h-[44px] px-4 py-2 text-sm font-extrabold text-white bg-red-600 border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-red-700 transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D]"
                 >
-                  Yes, remove
+                  Yes, delete
                 </button>
               </div>
             </div>
@@ -289,32 +317,46 @@ export function CartDrawer() {
         aria-label="Shopping cart"
       >
         <div
-          className="w-full max-w-md h-full bg-[#F7F5F0] border-l-[1.5px] border-[#0D0D0D] flex flex-col animate-vara-drawer"
+          className="relative w-full max-w-md h-[100dvh] bg-[#F7F5F0] border-l-[1.5px] border-[#0D0D0D] flex flex-col animate-vara-drawer"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="px-5 py-4 bg-white border-b-[1.5px] border-[#0D0D0D] flex items-center justify-between gap-3">
-            <div>
+          <div className="px-4 sm:px-5 py-3.5 bg-white border-b-[1.5px] border-[#0D0D0D] flex items-center justify-between gap-2 shrink-0">
+            <div className="min-w-0">
               <h2 className="text-lg font-extrabold text-[#0D0D0D] tracking-tight">Your Cart</h2>
-              <p className="text-xs font-medium text-[#525252] tabular-nums">
+              <p className="text-xs font-medium text-[#525252] tabular-nums truncate">
                 {itemCount} {itemCount === 1 ? 'item' : 'items'} from {groupedByStore.length}{' '}
                 {groupedByStore.length === 1 ? 'seller' : 'sellers'}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {itemCount > 0 && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleToggleSelectMode}
+                  aria-pressed={selectMode}
+                  className={`min-h-[40px] px-3 py-1.5 text-xs font-bold rounded-lg border-[1.5px] transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${
+                    selectMode
+                      ? 'bg-emerald-600 text-white border-emerald-700'
+                      : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
+                  }`}
+                >
+                  {selectMode ? 'Done' : 'Select'}
+                </button>
+              )}
+              {items.length > 0 && !selectMode && (
                 <button
                   type="button"
                   onClick={requestClearAll}
-                  className="text-xs font-bold text-[#525252] hover:text-red-600 px-2 py-1 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="min-h-[40px] px-2.5 py-1.5 text-xs font-bold text-[#525252] hover:text-red-600 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  Clear cart
+                  Clear
                 </button>
               )}
               <button
                 type="button"
                 onClick={closeDrawer}
-                className="p-2 text-[#0D0D0D] border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#C8FF00] transition-all active:scale-[0.98] cursor-pointer"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-[#0D0D0D] border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#C8FF00] transition-all active:scale-[0.98] cursor-pointer"
                 aria-label="Close cart"
               >
                 <X className="w-4 h-4 stroke-[2.5]" />
@@ -322,22 +364,22 @@ export function CartDrawer() {
             </div>
           </div>
 
-          {/* Select All Bar */}
+          {/* Select All Bar with live counter */}
           {items.length > 0 && (
-            <div className="px-5 py-2.5 bg-[#FAF8F3] border-b border-[#0D0D0D]/15 flex items-center justify-between gap-2">
+            <div className="px-3 sm:px-5 py-1.5 bg-[#FAF8F3] border-b border-[#0D0D0D]/15 flex items-center justify-between gap-2 shrink-0">
               <button
                 type="button"
                 onClick={toggleSelectAll}
-                className="inline-flex items-center gap-2.5 text-xs font-bold text-[#0D0D0D] transition-all active:scale-[0.98] cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] pr-3 text-xs sm:text-sm font-bold text-[#0D0D0D] transition-all active:scale-[0.98] cursor-pointer"
                 aria-pressed={allSelected}
               >
                 <span
-                  className={`w-5 h-5 rounded-md flex items-center justify-center border-[1.5px] transition-all duration-150 ease-out ${
+                  className={`w-6 h-6 rounded-full flex items-center justify-center border-[1.5px] transition-all duration-150 ease-out ${
                     allSelected
                       ? 'bg-emerald-500 border-emerald-700 text-white animate-vara-pop'
                       : someSelected
                       ? 'bg-emerald-500/20 border-emerald-500 text-emerald-700'
-                      : 'bg-white border-[#0D0D0D]/35 text-transparent'
+                      : 'bg-white border-[#0D0D0D]/40 text-transparent'
                   }`}
                 >
                   {allSelected ? (
@@ -349,14 +391,14 @@ export function CartDrawer() {
                 <span>Select all</span>
               </button>
 
-              <span className="text-xs font-medium text-[#525252] tabular-nums">
+              <span className="text-xs font-semibold text-[#525252] tabular-nums whitespace-nowrap">
                 {selectedCartIds.length} of {items.length} selected
               </span>
             </div>
           )}
 
-          {/* Body */}
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* Body (extra bottom padding so last item never hides behind sticky bars) */}
+          <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-4 pb-28">
             {groupedByStore.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-12">
                 <div className="w-14 h-14 rounded-xl bg-white border-[1.5px] border-[#0D0D0D] shadow-[3px_3px_0px_#0D0D0D] text-[#0D0D0D] flex items-center justify-center mb-4">
@@ -369,7 +411,7 @@ export function CartDrawer() {
                 <button
                   type="button"
                   onClick={closeDrawer}
-                  className="vara-btn-accent mt-6 px-5 py-2.5 text-sm font-bold rounded-lg active:scale-[0.98] cursor-pointer"
+                  className="vara-btn-accent mt-6 min-h-[44px] px-5 py-2.5 text-sm font-bold rounded-lg active:scale-[0.98] cursor-pointer"
                 >
                   Explore Marketplace
                 </button>
@@ -378,14 +420,14 @@ export function CartDrawer() {
               groupedByStore.map((group) => (
                 <section
                   key={group.storeId}
-                  className="bg-white border-[1.5px] border-[#0D0D0D] rounded-xl p-4 space-y-3"
+                  className="bg-white border-[1.5px] border-[#0D0D0D] rounded-xl p-3 sm:p-4 space-y-3"
                 >
                   <div className="flex items-center justify-between pb-2.5 border-b border-[#0D0D0D]/15">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[#0D0D0D]">
-                      <Store className="w-4 h-4" />
-                      <span>{group.storeName}</span>
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#0D0D0D] min-w-0">
+                      <Store className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{group.storeName}</span>
                     </div>
-                    <span className="text-xs font-extrabold text-[#0D0D0D] tabular-nums">
+                    <span className="text-xs font-extrabold text-[#0D0D0D] tabular-nums shrink-0 ml-2">
                       {formatNaira(group.subtotal)}
                     </span>
                   </div>
@@ -396,54 +438,70 @@ export function CartDrawer() {
                       return (
                         <li
                           key={item.productId}
-                          className={`p-2.5 -mx-1 rounded-xl flex items-start gap-2.5 border-[1.5px] transition-all duration-150 ease-out active:scale-[0.98] ${
+                          onClick={selectMode ? () => toggleSelectItem(item.productId) : undefined}
+                          className={`p-2 rounded-xl flex items-start gap-1.5 sm:gap-2 border-[1.5px] transition-all duration-150 ease-out active:scale-[0.98] ${
+                            selectMode ? 'cursor-pointer' : ''
+                          } ${
                             isSelected
                               ? 'border-emerald-500 ring-2 ring-emerald-500 bg-emerald-500/10 scale-[1.01] shadow-md shadow-emerald-500/15'
                               : 'border-[#0D0D0D]/15 bg-white hover:border-[#0D0D0D]/35'
                           }`}
                         >
-                          {/* Checkbox */}
+                          {/* Full 44x44px mobile touch target selection circle */}
                           <button
                             type="button"
-                            onClick={() => toggleSelectItem(item.productId)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleSelectItem(item.productId);
+                            }}
                             aria-label={`${isSelected ? 'Deselect' : 'Select'} ${item.name}`}
                             aria-pressed={isSelected}
-                            className={`mt-1 w-5 h-5 rounded-md flex items-center justify-center border-[1.5px] shrink-0 transition-all duration-150 ease-out active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                              isSelected
-                                ? 'bg-emerald-500 border-emerald-700 text-white animate-vara-pop'
-                                : 'bg-white border-[#0D0D0D]/30 text-transparent hover:border-emerald-500'
-                            }`}
+                            className="w-11 h-11 -ml-1 flex items-center justify-center shrink-0 rounded-lg active:scale-90 transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600"
                           >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            <span
+                              className={`w-6 h-6 rounded-full flex items-center justify-center border-[1.5px] transition-all duration-150 ease-out ${
+                                isSelected
+                                  ? 'bg-emerald-500 border-emerald-700 text-white animate-vara-pop shadow-sm'
+                                  : 'bg-white border-[#0D0D0D]/40 text-transparent'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </span>
                           </button>
 
                           <SafeImage
                             src={item.imageUrl}
                             alt={item.name}
-                            className="w-14 h-14 rounded-lg object-cover border-[1.5px] border-[#0D0D0D]/25 bg-[#EAE6DC] shrink-0"
+                            className="w-14 h-14 mt-0.5 rounded-lg object-cover border-[1.5px] border-[#0D0D0D]/25 bg-[#EAE6DC] shrink-0"
                           />
 
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0 pr-0.5">
+                            <div className="flex items-start justify-between gap-1.5">
                               <p className="text-sm font-bold text-[#0D0D0D] leading-snug line-clamp-2">
                                 {item.name}
                               </p>
                               <button
                                 type="button"
-                                onClick={() => requestRemoveSingle(item)}
-                                className="p-1 text-[#737373] hover:text-red-600 transition-all active:scale-90 cursor-pointer shrink-0"
-                                aria-label={`Remove ${item.name}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  requestRemoveSingle(item);
+                                }}
+                                className="min-w-[36px] min-h-[36px] -mr-1.5 -mt-1 inline-flex items-center justify-center text-[#525252] hover:text-red-600 rounded-lg active:scale-90 transition-all cursor-pointer shrink-0"
+                                aria-label={`Delete ${item.name}`}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
 
-                            <div className="mt-2 flex items-center justify-between gap-2">
-                              <div className="inline-flex items-center border-[1.5px] border-[#0D0D0D] rounded-md bg-white overflow-hidden">
+                            <div className="mt-1.5 flex items-center justify-between gap-2">
+                              <div
+                                className="inline-flex items-center border-[1.5px] border-[#0D0D0D] rounded-md bg-white overflow-hidden"
+                                onClick={(e) => e.stopPropagation()}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => handleDecrement(item)}
-                                  className="p-1 text-[#0D0D0D] hover:bg-[#F7F5F0] active:scale-90 transition-transform cursor-pointer"
+                                  className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-[#0D0D0D] hover:bg-[#F7F5F0] active:scale-90 transition-transform cursor-pointer"
                                   aria-label={`Decrease quantity of ${item.name}`}
                                 >
                                   <Minus className="w-3.5 h-3.5" />
@@ -455,7 +513,7 @@ export function CartDrawer() {
                                   type="button"
                                   onClick={() => updateQuantity(item.productId, item.quantity + 1)}
                                   disabled={item.quantity >= Math.max(1, item.stock || 99)}
-                                  className="p-1 text-[#0D0D0D] hover:bg-[#F7F5F0] disabled:opacity-40 active:scale-90 transition-transform cursor-pointer"
+                                  className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-[#0D0D0D] hover:bg-[#F7F5F0] disabled:opacity-40 active:scale-90 transition-transform cursor-pointer"
                                   aria-label={`Increase quantity of ${item.name}`}
                                 >
                                   <Plus className="w-3.5 h-3.5" />
@@ -476,34 +534,34 @@ export function CartDrawer() {
             )}
           </div>
 
-          {/* Sticky Bulk-Selection Action Bar */}
+          {/* Sticky Bulk-Selection Action Bar (mobile-safe, z-40) */}
           {selectedCartIds.length > 0 && (
-            <div className="px-4 py-3 bg-[#0D0D0D] text-white border-t-[1.5px] border-[#0D0D0D] flex items-center justify-between gap-2 animate-vara-fade">
-              <span className="text-xs font-extrabold tabular-nums whitespace-nowrap">
+            <div className="sticky bottom-0 z-40 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#0D0D0D] text-white border-t-[1.5px] border-emerald-500 flex items-center justify-between gap-2 animate-vara-fade shrink-0">
+              <span className="text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap">
                 {selectedCartIds.length} selected
               </span>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedCartIds([])}
-                  className="px-2.5 py-1.5 text-xs font-bold text-[#D4D4D4] hover:text-white transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  onClick={clearSelection}
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-bold text-[#D4D4D4] hover:text-white active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                 >
-                  Clear selection
+                  Cancel
                 </button>
                 <button
                   type="button"
-                  onClick={requestRemoveSelected}
-                  className="px-3 py-1.5 text-xs font-extrabold text-white bg-red-600 border border-white/25 rounded-lg hover:bg-red-700 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  onClick={requestDeleteSelected}
+                  className="min-h-[40px] px-3.5 py-2 text-xs font-extrabold text-white bg-red-600 border border-red-400 rounded-lg hover:bg-red-700 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                 >
-                  Remove selected
+                  Delete selected ({selectedCartIds.length})
                 </button>
               </div>
             </div>
           )}
 
-          {/* Footer */}
-          {groupedByStore.length > 0 && (
-            <div className="px-5 py-4 border-t-[1.5px] border-[#0D0D0D] bg-white space-y-3">
+          {/* Footer (hidden while bulk delete bar is focused on mobile so bars stay compact) */}
+          {groupedByStore.length > 0 && selectedCartIds.length === 0 && (
+            <div className="px-4 sm:px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t-[1.5px] border-[#0D0D0D] bg-white space-y-3 shrink-0">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-[#525252]">Grand Total</span>
                 <span className="text-xl font-extrabold text-[#0D0D0D] tabular-nums">
@@ -519,7 +577,7 @@ export function CartDrawer() {
                   closeDrawer();
                   navigate('/checkout');
                 }}
-                className="vara-btn-accent w-full py-3 px-5 text-sm font-extrabold rounded-lg active:scale-[0.98] cursor-pointer"
+                className="vara-btn-accent w-full min-h-[46px] py-3 px-5 text-sm font-extrabold rounded-lg active:scale-[0.98] cursor-pointer"
               >
                 Proceed to Checkout
               </button>

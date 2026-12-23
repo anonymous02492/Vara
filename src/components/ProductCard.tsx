@@ -32,7 +32,10 @@ export function ProductCard({
 
   return (
     <article
+      onClick={selectionMode && !outOfStock && onToggleSelect ? handlePrimaryAction : undefined}
       className={`group flex flex-col rounded-xl overflow-hidden transition-all duration-150 ease-out active:scale-[0.98] ${
+        selectionMode && !outOfStock ? 'cursor-pointer' : ''
+      } ${
         isSelected
           ? 'border-[1.5px] border-emerald-500 ring-2 ring-emerald-500 bg-emerald-500/10 scale-[1.01] shadow-md shadow-emerald-500/15'
           : 'bg-white border-[1.5px] border-[#0D0D0D]/25 hover:border-[#0D0D0D] shadow-none'
@@ -41,7 +44,10 @@ export function ProductCard({
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EAE6DC] border-b-[1.5px] border-[#0D0D0D]/15">
         <button
           type="button"
-          onClick={handlePrimaryAction}
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePrimaryAction();
+          }}
           className="w-full h-full block text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0D0D0D]"
           aria-label={
             selectionMode && !outOfStock
@@ -64,7 +70,7 @@ export function ProductCard({
           )}
         </button>
 
-        {/* Tactile selection checkbox badge */}
+        {/* Always-visible touch-friendly 44x44px selection control (no hover-only controls) */}
         {!outOfStock && onToggleSelect && (
           <button
             type="button"
@@ -72,17 +78,19 @@ export function ProductCard({
               e.stopPropagation();
               onToggleSelect(product);
             }}
-            aria-label={`${isSelected ? 'Deselect' : 'Select'} ${product.name} for bulk add`}
+            aria-label={`${isSelected ? 'Deselect' : 'Select'} ${product.name}`}
             aria-pressed={isSelected}
-            className={`absolute top-2.5 left-2.5 w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-150 ease-out active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-              isSelected
-                ? 'bg-emerald-500 text-white border-[1.5px] border-emerald-700 shadow-sm animate-vara-pop'
-                : selectionMode
-                ? 'bg-white/95 text-transparent border-[1.5px] border-[#0D0D0D]/55 hover:border-emerald-500'
-                : 'bg-white/90 text-transparent border-[1.5px] border-[#0D0D0D]/30 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:border-emerald-500'
-            }`}
+            className="absolute top-0.5 left-0.5 w-11 h-11 flex items-center justify-center rounded-xl active:scale-90 transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600"
           >
-            <Check className="w-4 h-4 stroke-[3]" />
+            <span
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ease-out shadow-sm ${
+                isSelected
+                  ? 'bg-emerald-500 text-white border-[1.5px] border-emerald-700 animate-vara-pop'
+                  : 'bg-white/95 text-transparent border-[1.5px] border-[#0D0D0D]/55 hover:border-emerald-500'
+              }`}
+            >
+              <Check className="w-4 h-4 stroke-[3]" />
+            </span>
           </button>
         )}
 
@@ -110,7 +118,10 @@ export function ProductCard({
 
         <button
           type="button"
-          onClick={handlePrimaryAction}
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePrimaryAction();
+          }}
           className="mt-1.5 text-left text-[15px] font-bold text-[#0D0D0D] leading-snug line-clamp-2 hover:underline decoration-2 underline-offset-2 cursor-pointer"
         >
           {product.name}
@@ -134,7 +145,7 @@ export function ProductCard({
                 e.stopPropagation();
                 onToggleSelect?.(product);
               }}
-              className={`inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg border-[1.5px] transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+              className={`min-h-[40px] inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg border-[1.5px] transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                 isSelected
                   ? 'bg-emerald-600 text-white border-emerald-700'
                   : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/40 hover:border-emerald-500'
@@ -157,7 +168,7 @@ export function ProductCard({
                 e.stopPropagation();
                 onQuickAdd(product);
               }}
-              className="vara-btn-ink inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg disabled:bg-[#E5E2DA] disabled:border-[#A3A3A3] disabled:text-[#737373] disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
+              className="vara-btn-ink min-h-[40px] inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg disabled:bg-[#E5E2DA] disabled:border-[#A3A3A3] disabled:text-[#737373] disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
               aria-label={`Add ${product.name} to cart`}
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
