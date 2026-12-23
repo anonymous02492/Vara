@@ -423,3 +423,52 @@ export function getActiveHolidayTheme(
 
   return null;
 }
+
+const HOLIDAY_PREF_EVENT = 'vara-holiday-pref-change';
+
+export function getHolidayOffStorageKey(holidayId: string): string {
+  return `vara_holiday_off_${holidayId}`;
+}
+
+export function getHolidayDismissStorageKey(holidayId: string): string {
+  return `vara_holiday_dismissed_${holidayId}`;
+}
+
+function notifyHolidayPrefChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(HOLIDAY_PREF_EVENT));
+  }
+}
+
+export function areHolidayDecorationsDisabled(holidayId: string | null | undefined): boolean {
+  if (!holidayId || typeof window === 'undefined') return false;
+  try {
+    return sessionStorage.getItem(getHolidayOffStorageKey(holidayId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function disableHolidayDecorations(holidayId: string): void {
+  if (!holidayId || typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(getHolidayOffStorageKey(holidayId), '1');
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+  notifyHolidayPrefChange();
+}
+
+export function restoreHolidayDecorations(holidayId: string): void {
+  if (!holidayId || typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(getHolidayOffStorageKey(holidayId));
+    sessionStorage.removeItem(getHolidayDismissStorageKey(holidayId));
+  } catch {
+    // Ignore storage errors in private browsing
+  }
+  notifyHolidayPrefChange();
+}
+
+export { HOLIDAY_PREF_EVENT };
+

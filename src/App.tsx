@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AlertTriangle, MailWarning } from 'lucide-react';
 import { BrandLogo } from './components/BrandLogo';
@@ -16,7 +16,7 @@ import { CartProvider } from './context/CartContext';
 import { LocationProvider } from './context/LocationContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from './firebase';
-import { getActiveHolidayTheme } from './utils/holidayTheme';
+import { useHolidayTheme } from './hooks/useHolidayTheme';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { Auth } from './pages/Auth';
 import { Checkout } from './pages/Checkout';
@@ -100,10 +100,13 @@ function MarketplaceShell() {
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const holidayTheme = useMemo(
-    () => getActiveHolidayTheme(new Date(), location.search),
-    [location.search]
-  );
+  const {
+    detectedHoliday,
+    holidayTheme,
+    decorationsDisabled,
+    disableDecorations,
+    restoreDecorations,
+  } = useHolidayTheme(location.search);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -137,7 +140,7 @@ function MarketplaceShell() {
         </div>
       )}
 
-      <HolidayBanner theme={holidayTheme} />
+      <HolidayBanner theme={holidayTheme} onTurnOff={disableDecorations} />
       <Navbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -207,19 +210,61 @@ function MarketplaceShell() {
         </Routes>
       </div>
 
-      <footer className="border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-[#F7F5F0] pb-24 md:pb-10 pt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 text-xs">
-          <div className="flex flex-col items-start gap-2.5 min-w-0">
-            <div className="flex items-center gap-2 min-w-0 flex-nowrap">
-              <Link to="/" aria-label="Vara home" className="flex items-center shrink-0">
-                <BrandLogo variant="footer" />
-              </Link>
-              <LocationBadge variant="footer" />
+      <footer className="border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-[#F7F5F0] pb-24 md:pb-10 pt-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5 text-xs">
+          {/* Bottom Holiday Reset / Restore Strip */}
+          {detectedHoliday && (
+            <div
+              role="region"
+              aria-label="Holiday display preferences"
+              className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-white/15"
+            >
+              {decorationsDisabled ? (
+                <>
+                  <p className="text-[#D4D4D4] font-medium">
+                    Standard Vara view active
+                  </p>
+                  <button
+                    type="button"
+                    onClick={restoreDecorations}
+                    className="text-[#C8FF00] font-bold underline underline-offset-4 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Restore {detectedHoliday.name}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-[#D4D4D4] flex items-center gap-1.5 flex-wrap">
+                    <span aria-hidden="true">{detectedHoliday.badgeEmoji}</span>
+                    <span>
+                      Viewing <strong className="text-white">{detectedHoliday.name}</strong>{' '}
+                      decorations — Want the standard Vara look?
+                    </span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={disableDecorations}
+                    className="px-3 py-1.5 rounded-md border border-white/25 bg-white/5 text-[#F7F5F0] font-bold hover:border-[#C8FF00] hover:text-[#C8FF00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Turn off decorations
+                  </button>
+                </>
+              )}
             </div>
-            <p className="text-[#A3A3A3]">
-              Verified Marketplace for Products & Services · © {new Date().getFullYear()} Vara
-            </p>
-          </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+            <div className="flex flex-col items-start gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-nowrap">
+                <Link to="/" aria-label="Vara home" className="flex items-center shrink-0">
+                  <BrandLogo variant="footer" />
+                </Link>
+                <LocationBadge variant="footer" />
+              </div>
+              <p className="text-[#A3A3A3]">
+                Verified Marketplace for Products & Services · © {new Date().getFullYear()} Vara
+              </p>
+            </div>
           <div className="flex flex-wrap items-center gap-5 font-bold text-[#D4D4D4]">
             <Link to="/" className="hover:text-[#C8FF00]">Marketplace</Link>
             <Link to="/orders" className="hover:text-[#C8FF00]">Orders</Link>
@@ -227,6 +272,7 @@ function MarketplaceShell() {
             {isUserAdmin && (
               <Link to="/admin" className="hover:text-[#C8FF00]">Admin</Link>
             )}
+          </div>
           </div>
         </div>
       </footer>
