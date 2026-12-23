@@ -4,11 +4,13 @@ import { AlertTriangle, MailWarning } from 'lucide-react';
 import { CartDrawer } from './components/CartDrawer';
 import { DevToolsBar } from './components/DevToolsBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LocationBadge } from './components/LocationBadge';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastContainer } from './components/Toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { LocationProvider } from './context/LocationContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from './firebase';
 import { AdminDashboard } from './pages/AdminDashboard';
@@ -173,10 +175,15 @@ function MarketplaceShell() {
 
       <footer className="border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-[#F7F5F0] pb-24 md:pb-10 pt-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-base font-extrabold tracking-tight text-white">Vara</span>
-            <span className="w-2 h-2 rounded-full bg-[#C8FF00]" aria-hidden="true" />
-            <span className="text-[#A3A3A3]">Verified Marketplace for Products & Services</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-base font-extrabold tracking-tight text-white">Vara</span>
+              <span className="w-2 h-2 rounded-full bg-[#C8FF00]" aria-hidden="true" />
+            </div>
+            <LocationBadge variant="footer" />
+            <span className="text-[#A3A3A3] hidden lg:inline ml-1">
+              Verified Marketplace for Products & Services
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-5 font-bold text-[#D4D4D4]">
             <Link to="/" className="hover:text-[#C8FF00]">Marketplace</Link>
@@ -201,11 +208,13 @@ export default function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <ToastProvider>
-          <AuthProvider>
-            <CartProvider>
-              <MarketplaceShell />
-            </CartProvider>
-          </AuthProvider>
+          <LocationProvider>
+            <AuthProvider>
+              <CartProvider>
+                <MarketplaceShell />
+              </CartProvider>
+            </AuthProvider>
+          </LocationProvider>
         </ToastProvider>
       </BrowserRouter>
     </ErrorBoundary>

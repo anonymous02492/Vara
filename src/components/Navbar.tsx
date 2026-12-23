@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { LocationBadge } from './LocationBadge';
 
 interface NavbarProps {
   searchQuery?: string;
@@ -51,17 +52,20 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
     <>
       <header className="sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur border-b-[1.5px] border-[#0A0A0A]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6 min-w-0">
-          {/* Brand Wordmark */}
-          <Link
-            to="/"
-            className="text-2xl font-extrabold tracking-[-0.04em] text-[#0A0A0A] whitespace-nowrap shrink-0 flex items-center"
-          >
-            <span>Vara</span>
-            <span
-              className="bg-[#C8FF00] border-[1.5px] border-[#0A0A0A] w-2.5 h-2.5 rounded-full ml-1 inline-block"
-              aria-hidden="true"
-            />
-          </Link>
+          {/* Brand Wordmark + Location Badge */}
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+            <Link
+              to="/"
+              className="text-2xl font-extrabold tracking-[-0.04em] text-[#0A0A0A] whitespace-nowrap shrink-0 flex items-center"
+            >
+              <span>Vara</span>
+              <span
+                className="bg-[#C8FF00] border-[1.5px] border-[#0A0A0A] w-2.5 h-2.5 rounded-full ml-1 inline-block"
+                aria-hidden="true"
+              />
+            </Link>
+            <LocationBadge variant="header" />
+          </div>
 
           {/* Desktop Search Bar */}
           {onSearchChange && (
@@ -79,7 +83,7 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
           )}
 
           {/* Desktop Navigation Links — Admin link hidden from everyone except verified iadebiyi92@gmail.com */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-bold text-[#3F3F46] shrink-0">
+          <nav className="hidden md:flex items-center gap-4 xl:gap-6 text-sm font-bold text-[#3F3F46] shrink-0">
             <Link
               to="/"
               className={`whitespace-nowrap shrink-0 hover:text-[#0A0A0A] transition-colors ${
