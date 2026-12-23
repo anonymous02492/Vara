@@ -57,33 +57,29 @@ export function Navbar({ searchQuery = '', onSearchChange, holidayTheme = null }
         style={
           holidayTheme
             ? {
-                borderBottomColor: 'var(--holiday-primary)',
-                boxShadow: '0 4px 20px var(--holiday-glow)',
+                borderBottomColor: 'color-mix(in srgb, var(--holiday-primary) 42%, #0A0A0A)',
               }
             : undefined
         }
-        className={`sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur ${
-          holidayTheme ? 'border-b-[2.5px]' : 'border-b-[1.5px] border-[#0A0A0A]'
-        }`}
+        className="sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur border-b-[1.5px] border-[#0A0A0A]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6 min-w-0">
-          {/* Brand Logo + Floating Festive Pill + Location Badge */}
+          {/* Brand Logo + Subtle Festive Pill + Location Badge */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
             <Link
               to="/"
               aria-label="Vara home"
               className="whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
-              <BrandLogo variant="header" />
+              <BrandLogo variant="header" onDarkBg={Boolean(holidayTheme)} />
               {holidayTheme && (
                 <span
                   title={holidayTheme.name}
                   aria-label={holidayTheme.name}
                   style={{
-                    borderColor: 'var(--holiday-primary)',
-                    boxShadow: '0 0 12px var(--holiday-glow)',
+                    borderColor: 'color-mix(in srgb, var(--holiday-primary) 55%, #0A0A0A)',
                   }}
-                  className="vara-glitter-pulse hidden min-[420px]:inline-flex items-center gap-1 px-1.5 xl:px-2 py-0.5 rounded-full bg-[#0A0A0A] text-[#F7F5F0] border-[1.5px] text-[10px] font-extrabold leading-none shrink-0"
+                  className="hidden min-[420px]:inline-flex items-center gap-1 px-1.5 xl:px-2 py-0.5 rounded-full bg-[#0A0A0A] text-[#F7F5F0] border text-[10px] font-bold leading-none shrink-0"
                 >
                   <span aria-hidden="true" className="text-[11px]">{holidayTheme.badgeEmoji}</span>
                   <span className="hidden xl:inline tracking-tight">{holidayTheme.shortLabel}</span>

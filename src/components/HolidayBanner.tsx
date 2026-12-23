@@ -43,19 +43,18 @@ export function HolidayBanner({ theme, onTurnOff }: HolidayBannerProps) {
       style={{
         background: theme.bannerBg,
         color: theme.bannerTextColor,
-        borderBottomColor: theme.accentColor,
-        boxShadow: `0 4px 20px ${theme.glowColor}`,
+        borderBottomColor: 'rgba(255, 255, 255, 0.16)',
       }}
-      className="vara-holiday-banner relative z-50 w-full border-b-2 overflow-hidden px-4 py-2"
+      className="vara-holiday-banner relative z-50 w-full border-b overflow-hidden px-4 py-2 backdrop-blur-sm"
     >
-      {/* Synchronized 3-second glitter shimmer sweep */}
+      {/* Gentle periodic shimmer sweep */}
       <span aria-hidden="true" className="vara-glitter-sweep pointer-events-none" />
 
       <div className="relative max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pr-7 text-xs sm:text-[13px] font-extrabold tracking-tight min-h-[24px]">
         <div className="flex items-center gap-2 min-w-0">
           <span
             aria-hidden="true"
-            className="vara-glitter-pulse text-sm sm:text-base leading-none shrink-0"
+            className="text-sm sm:text-base leading-none shrink-0"
           >
             {theme.badgeEmoji}
           </span>

@@ -126,11 +126,11 @@ function MarketplaceShell() {
   }, [holidayTheme]);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0A0A0A]">
+    <div className="relative isolate min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0A0A0A]">
       {firebaseConfigMissing && (
         <div
           role="alert"
-          className="bg-[#FFF3CD] border-b-[1.5px] border-[#0A0A0A] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#0A0A0A] flex items-center justify-center gap-2"
+          className="relative z-50 bg-[#FFF3CD] border-b-[1.5px] border-[#0A0A0A] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#0A0A0A] flex items-center justify-center gap-2"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
@@ -140,16 +140,18 @@ function MarketplaceShell() {
         </div>
       )}
 
+      <HolidayEffects theme={holidayTheme} />
       <HolidayBanner theme={holidayTheme} onTurnOff={disableDecorations} />
       <Navbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         holidayTheme={holidayTheme}
       />
-      <VerificationBanner />
-      <HolidayEffects theme={holidayTheme} />
+      <div className="relative z-20">
+        <VerificationBanner />
+      </div>
 
-      <div className="flex-1 w-full overflow-x-hidden">
+      <div className="relative z-10 flex-1 w-full overflow-x-hidden">
         <Routes>
           <Route
             path="/"
@@ -210,7 +212,7 @@ function MarketplaceShell() {
         </Routes>
       </div>
 
-      <footer className="border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-[#F7F5F0] pb-24 md:pb-10 pt-6">
+      <footer className="relative z-10 border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-[#F7F5F0] pb-24 md:pb-10 pt-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5 text-xs">
           {/* Bottom Holiday Reset / Restore Strip */}
           {detectedHoliday && (

@@ -40,8 +40,17 @@ export function useHolidayTheme(searchQuery?: string): UseHolidayThemeResult {
     const sync = () => {
       setDecorationsDisabled(areHolidayDecorationsDisabled(detectedHoliday.id));
     };
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key.startsWith('vara_holiday_off_')) {
+        sync();
+      }
+    };
     window.addEventListener(HOLIDAY_PREF_EVENT, sync);
-    return () => window.removeEventListener(HOLIDAY_PREF_EVENT, sync);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(HOLIDAY_PREF_EVENT, sync);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [detectedHoliday]);
 
   const disableDecorations = useCallback(() => {

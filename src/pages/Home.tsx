@@ -184,24 +184,21 @@ export function Home({
         style={
           holidayTheme
             ? {
-                borderBottomColor: 'var(--holiday-primary)',
-                boxShadow: 'inset 0 -30px 70px -25px var(--holiday-glow), 0 6px 28px -6px var(--holiday-glow)',
+                borderBottomColor: 'color-mix(in srgb, var(--holiday-primary) 45%, #0D0D0D)',
               }
             : undefined
         }
-        className={`relative overflow-hidden bg-[#0D0D0D] text-white ${
-          holidayTheme ? 'border-b-[2.5px]' : 'border-b-[1.5px] border-[#0D0D0D]'
-        }`}
+        className="relative overflow-hidden bg-[#0D0D0D] text-white border-b-[1.5px] border-[#0D0D0D]"
       >
-        {/* Subtle festive ambient halo behind hero content */}
+        {/* Gentle low-opacity holiday radial tint strictly behind hero content */}
         {holidayTheme && (
           <div
             aria-hidden="true"
             style={{ background: holidayTheme.backdropTint }}
-            className="absolute inset-0 pointer-events-none opacity-90"
+            className="absolute inset-0 pointer-events-none opacity-35"
           />
         )}
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             <div className="lg:col-span-7">
               <div className="flex flex-wrap items-center gap-2">
@@ -214,10 +211,9 @@ export function Home({
                     style={{
                       background: holidayTheme.bannerBg,
                       color: holidayTheme.bannerTextColor,
-                      borderColor: 'var(--holiday-primary)',
-                      boxShadow: '0 0 14px var(--holiday-glow)',
+                      borderColor: 'color-mix(in srgb, var(--holiday-primary) 48%, transparent)',
                     }}
-                    className="vara-glitter-pulse inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-extrabold rounded-md border"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-md border"
                   >
                     <span aria-hidden="true">{holidayTheme.badgeEmoji}</span>
                     <span>{holidayTheme.shortLabel}</span>
@@ -267,8 +263,7 @@ export function Home({
                 style={
                   holidayTheme
                     ? {
-                        borderColor: 'var(--holiday-primary)',
-                        boxShadow: '0 0 26px var(--holiday-glow)',
+                        borderColor: 'color-mix(in srgb, var(--holiday-primary) 50%, #262626)',
                       }
                     : undefined
                 }

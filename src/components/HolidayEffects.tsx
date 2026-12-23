@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HolidayEffect, HolidayTheme } from '../utils/holidayTheme';
 
 interface HolidayEffectsProps {
@@ -143,27 +143,27 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 0.65,
-        vy: 0.75 + Math.random() * 1.15,
-        size: 5 + Math.random() * 6.5,
+        vx: (Math.random() - 0.5) * 0.42,
+        vy: 0.45 + Math.random() * 0.65,
+        size: 3.5 + Math.random() * 4.0,
         rotation: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.025,
-        alpha: 0.68 + Math.random() * 0.3,
+        vRot: (Math.random() - 0.5) * 0.015,
+        alpha: 0.32 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
-        shape: Math.random() < 0.72 ? 'flake' : 'orb',
+        shape: Math.random() < 0.7 ? 'flake' : 'orb',
         trail: [],
       };
     case 'fireworks':
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 1.1,
-        vy: -(1.4 + Math.random() * 2.2),
-        size: 2.5 + Math.random() * 3.5,
+        vx: (Math.random() - 0.5) * 0.65,
+        vy: -(0.85 + Math.random() * 1.15),
+        size: 2 + Math.random() * 2.4,
         rotation: 0,
         vRot: 0,
-        alpha: 0.75 + Math.random() * 0.25,
+        alpha: 0.32 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: Math.random() < 0.5 ? 'star4' : 'orb',
@@ -173,12 +173,12 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 1.4,
-        vy: -(1.8 + Math.random() * 2.3),
-        size: 4 + Math.random() * 5,
+        vx: (Math.random() - 0.5) * 0.85,
+        vy: -(1.0 + Math.random() * 1.25),
+        size: 2.8 + Math.random() * 3.2,
         rotation: Math.random() * Math.PI,
-        vRot: (Math.random() - 0.5) * 0.08,
-        alpha: 0.72 + Math.random() * 0.25,
+        vRot: (Math.random() - 0.5) * 0.045,
+        alpha: 0.3 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: 'spark',
@@ -189,12 +189,12 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 1.35,
-        vy: 1.05 + Math.random() * 1.45,
-        size: 6 + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 0.75,
+        vy: 0.65 + Math.random() * 0.85,
+        size: 4 + Math.random() * 3.8,
         rotation: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.09,
-        alpha: 0.78 + Math.random() * 0.2,
+        vRot: (Math.random() - 0.5) * 0.055,
+        alpha: 0.32 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: 'ribbon',
@@ -204,12 +204,12 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: -(0.55 + Math.random() * 0.85),
-        size: 6 + Math.random() * 7,
-        rotation: (Math.random() - 0.5) * 0.6,
-        vRot: (Math.random() - 0.5) * 0.015,
-        alpha: 0.72 + Math.random() * 0.26,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: -(0.35 + Math.random() * 0.5),
+        size: 4.2 + Math.random() * 4.5,
+        rotation: (Math.random() - 0.5) * 0.5,
+        vRot: (Math.random() - 0.5) * 0.01,
+        alpha: 0.3 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: Math.random() < 0.35 ? 'crescent' : 'star4',
@@ -219,12 +219,12 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: 0.4 + Math.random() * 0.6,
-        size: 3.5 + Math.random() * 4.5,
+        vx: (Math.random() - 0.5) * 0.22,
+        vy: 0.28 + Math.random() * 0.38,
+        size: 2.5 + Math.random() * 3,
         rotation: 0,
         vRot: 0,
-        alpha: 0.5 + Math.random() * 0.35,
+        alpha: 0.3 + Math.random() * 0.16,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: Math.random() < 0.4 ? 'star4' : 'orb',
@@ -234,12 +234,12 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 0.6,
-        vy: 0.45 + Math.random() * 0.85,
-        size: 5.5 + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 0.38,
+        vy: 0.3 + Math.random() * 0.5,
+        size: 3.8 + Math.random() * 3.8,
         rotation: Math.random() * Math.PI,
-        vRot: (Math.random() - 0.5) * 0.04,
-        alpha: 0.7 + Math.random() * 0.28,
+        vRot: (Math.random() - 0.5) * 0.025,
+        alpha: 0.32 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: 'star4',
@@ -249,12 +249,12 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: -(0.6 + Math.random() * 0.8),
-        size: 7 + Math.random() * 7,
-        rotation: (Math.random() - 0.5) * 0.25,
+        vx: (Math.random() - 0.5) * 0.28,
+        vy: -(0.38 + Math.random() * 0.5),
+        size: 4.8 + Math.random() * 4.5,
+        rotation: (Math.random() - 0.5) * 0.2,
         vRot: 0,
-        alpha: 0.72 + Math.random() * 0.24,
+        alpha: 0.32 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: 'lantern',
@@ -265,12 +265,12 @@ function createAmbientParticle(
       return {
         x,
         y,
-        vx: (Math.random() - 0.5) * 0.55,
-        vy: 0.35 + Math.random() * 0.7,
-        size: 6 + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: 0.25 + Math.random() * 0.42,
+        size: 4 + Math.random() * 4,
         rotation: Math.random() * Math.PI,
-        vRot: (Math.random() - 0.5) * 0.03,
-        alpha: 0.72 + Math.random() * 0.26,
+        vRot: (Math.random() - 0.5) * 0.02,
+        alpha: 0.3 + Math.random() * 0.18,
         color,
         phase: Math.random() * Math.PI * 2,
         shape: 'star8',
@@ -281,12 +281,25 @@ function createAmbientParticle(
 
 export function HolidayEffects({ theme }: HolidayEffectsProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
 
   useEffect(() => {
-    if (!theme) return;
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (event: MediaQueryListEvent) => {
+      setReducedMotion(event.matches);
+    };
+    setReducedMotion(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!theme || reducedMotion) return;
     if (typeof window === 'undefined') return;
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -296,11 +309,14 @@ export function HolidayEffects({ theme }: HolidayEffectsProps) {
     let width = window.innerWidth;
     let height = window.innerHeight;
     let rafId = 0;
+    let isDisposed = false;
+    let isPaused = document.hidden;
 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Cap DPR at 1.5 to prevent excessive GPU fill-rate drain on high-DPI mobile screens
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -312,63 +328,60 @@ export function HolidayEffects({ theme }: HolidayEffectsProps) {
     window.addEventListener('resize', resize);
 
     const isMobile = width < 768;
+    // Reduced ~55% globally so decorations stay calm and trustworthy
     const ambientCount =
       theme.effect === 'snow' || theme.effect === 'snow-silver'
         ? isMobile
-          ? 24
-          : 42
+          ? 11
+          : 19
         : theme.effect === 'light-beams'
         ? isMobile
-          ? 16
-          : 26
+          ? 7
+          : 12
         : isMobile
-        ? 22
-        : 36;
+        ? 10
+        : 16;
 
     const ambient: Particle[] = Array.from({ length: ambientCount }, () =>
       createAmbientParticle(theme.effect, theme.particleColors, width, height, true)
     );
 
     const glitterBursts: Particle[] = [];
-    let lastBurstTime = performance.now() - 2200; // First glitter sweep pops within ~0.8s so users notice immediately!
+    let lastBurstTime = performance.now() - 1000;
     let sweepAlpha = 0;
 
     const spawnGlitterBurst = () => {
       const centers = isMobile
-        ? [
-            { x: width * 0.25, y: height * 0.16 },
-            { x: width * 0.78, y: height * 0.2 },
-          ]
+        ? [{ x: width * 0.5, y: height * 0.22 }]
         : [
-            { x: width * 0.18, y: height * 0.15 },
-            { x: width * 0.5, y: height * 0.12 },
-            { x: width * 0.84, y: height * 0.18 },
+            { x: width * 0.22, y: height * 0.2 },
+            { x: width * 0.78, y: height * 0.22 },
           ];
 
       for (const center of centers) {
-        const count = isMobile ? 10 : 14;
+        const count = isMobile ? 5 : 6;
         for (let i = 0; i < count; i++) {
           const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-          const speed = 1.2 + Math.random() * 2.8;
+          const speed = 0.7 + Math.random() * 1.4;
           glitterBursts.push({
             x: center.x,
             y: center.y,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
-            size: 3.5 + Math.random() * 5.5,
+            size: 2.4 + Math.random() * 3.0,
             rotation: Math.random() * Math.PI,
-            vRot: (Math.random() - 0.5) * 0.12,
-            alpha: 1,
+            vRot: (Math.random() - 0.5) * 0.06,
+            alpha: 0.42,
             color: pick(theme.particleColors),
             phase: Math.random() * Math.PI * 2,
             shape: Math.random() < 0.7 ? 'star4' : 'orb',
             trail: [],
             life: 0,
-            maxLife: 1.15 + Math.random() * 0.25,
+            maxLife: 1.1 + Math.random() * 0.2,
           });
         }
       }
-      sweepAlpha = 0.22;
+      sweepAlpha = 0.06;
     };
 
     let lastFrame = performance.now();
@@ -379,15 +392,15 @@ export function HolidayEffects({ theme }: HolidayEffectsProps) {
 
       ctx.clearRect(0, 0, width, height);
 
-      // Gentle diagonal light beams for Good Friday
+      // Subtle diagonal light beams for Good Friday
       if (theme.effect === 'light-beams') {
         ctx.save();
         const beamPositions = [0.22, 0.52, 0.78];
         for (let i = 0; i < beamPositions.length; i++) {
-          const bx = width * beamPositions[i] + Math.sin(now * 0.0005 + i) * 32;
+          const bx = width * beamPositions[i] + Math.sin(now * 0.0004 + i) * 24;
           const grad = ctx.createLinearGradient(bx - 120, 0, bx + 180, height * 0.75);
-          grad.addColorStop(0, 'rgba(233, 213, 255, 0.14)');
-          grad.addColorStop(0.5, 'rgba(192, 132, 252, 0.06)');
+          grad.addColorStop(0, 'rgba(233, 213, 255, 0.07)');
+          grad.addColorStop(0.5, 'rgba(192, 132, 252, 0.03)');
           grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
@@ -453,30 +466,30 @@ export function HolidayEffects({ theme }: HolidayEffectsProps) {
         if (p.x < -40) p.x = width + 30;
         if (p.x > width + 40) p.x = -30;
 
-        // Draw multi-frame afterimage trail
+        // Subtle faint afterimage trail
         for (let t = p.trail.length - 1; t >= 1; t--) {
           const tp = p.trail[t];
           const ratio = 1 - t / p.trail.length;
           ctx.save();
-          ctx.globalAlpha = p.alpha * ratio * 0.34;
+          ctx.globalAlpha = p.alpha * ratio * 0.2;
           ctx.fillStyle = p.color;
           ctx.beginPath();
-          ctx.arc(tp.x, tp.y, Math.max(1.2, p.size * 0.38 * ratio), 0, Math.PI * 2);
+          ctx.arc(tp.x, tp.y, Math.max(1, p.size * 0.32 * ratio), 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
 
-        // Subtle luminous comet tail for snowflakes & sparks
+        // Whisper-soft comet tail for snowflakes & sparks
         if (p.shape === 'flake' || p.shape === 'spark') {
           ctx.save();
-          const tailLen = p.shape === 'flake' ? p.size * 3.1 : p.size * 3.8;
+          const tailLen = p.shape === 'flake' ? p.size * 2.2 : p.size * 2.8;
           const tailDir = goingUp ? tailLen : -tailLen;
           const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + tailDir);
           grad.addColorStop(0, p.color);
           grad.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.globalAlpha = p.alpha * 0.42;
+          ctx.globalAlpha = p.alpha * 0.28;
           ctx.strokeStyle = grad;
-          ctx.lineWidth = p.shape === 'flake' ? 1.8 : 2.2;
+          ctx.lineWidth = p.shape === 'flake' ? 1.2 : 1.5;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x, p.y + tailDir);
@@ -484,13 +497,13 @@ export function HolidayEffects({ theme }: HolidayEffectsProps) {
           ctx.restore();
         }
 
-        // Draw primary glowing particle
+        // Draw primary soft particle
         ctx.save();
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
         ctx.strokeStyle = p.color;
         ctx.shadowColor = p.color;
-        ctx.shadowBlur = p.shape === 'lantern' ? 18 : 11;
+        ctx.shadowBlur = p.shape === 'lantern' ? 9 : 5;
 
         if (p.shape === 'flake') {
           drawSnowflake(ctx, p.x, p.y, p.size, p.rotation);
@@ -555,15 +568,17 @@ export function HolidayEffects({ theme }: HolidayEffectsProps) {
         g.rotation += g.vRot * (dt * 60);
 
         const progress = g.life / maxLife;
-        const fade = progress < 0.2 ? progress / 0.2 : Math.pow(1 - (progress - 0.2) / 0.8, 1.5);
+        const fade =
+          (progress < 0.2 ? progress / 0.2 : Math.pow(1 - (progress - 0.2) / 0.8, 1.5)) *
+          g.alpha;
 
         for (let t = g.trail.length - 1; t >= 1; t--) {
           const tp = g.trail[t];
           ctx.save();
-          ctx.globalAlpha = fade * (1 - t / g.trail.length) * 0.45;
+          ctx.globalAlpha = fade * (1 - t / g.trail.length) * 0.3;
           ctx.fillStyle = g.color;
           ctx.beginPath();
-          ctx.arc(tp.x, tp.y, Math.max(1, g.size * 0.26 * (1 - t / g.trail.length)), 0, Math.PI * 2);
+          ctx.arc(tp.x, tp.y, Math.max(0.8, g.size * 0.24 * (1 - t / g.trail.length)), 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
@@ -572,48 +587,75 @@ export function HolidayEffects({ theme }: HolidayEffectsProps) {
         ctx.globalAlpha = fade;
         ctx.fillStyle = g.color;
         ctx.shadowColor = g.color;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 6;
         if (g.shape === 'star4') {
-          drawFourPointStar(ctx, g.x, g.y, g.size * (0.65 + fade * 0.55), g.rotation);
+          drawFourPointStar(ctx, g.x, g.y, g.size * (0.65 + fade * 0.4), g.rotation);
         } else {
           ctx.beginPath();
-          ctx.arc(g.x, g.y, g.size * 0.45, 0, Math.PI * 2);
+          ctx.arc(g.x, g.y, g.size * 0.4, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
 
+      if (!isDisposed && !isPaused) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (isDisposed || isPaused || rafId !== 0) return;
+      lastFrame = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        isPaused = true;
+        stopLoop();
+      } else {
+        isPaused = false;
+        lastBurstTime = performance.now() - 2200;
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!isPaused) {
+      rafId = window.requestAnimationFrame(tick);
+    }
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      isDisposed = true;
+      stopLoop();
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [theme]);
+  }, [theme, reducedMotion]);
 
-  if (!theme) return null;
+  if (!theme || reducedMotion) return null;
 
   return (
     <>
-      {/* Frosted Atmospheric Vignette Backdrop (keeps center body text razor sharp!) */}
+      {/* Gentle low-opacity ambient tint strictly behind foreground content */}
       <div
         aria-hidden="true"
         style={{ background: theme.backdropTint }}
-        className={`vara-holiday-backdrop fixed inset-x-0 top-0 pointer-events-none z-30 ${
-          theme.frostedBlur
-            ? 'h-[340px] backdrop-blur-[2px] [mask-image:linear-gradient(to_bottom,black_38%,transparent_100%)]'
-            : 'h-[260px] [mask-image:linear-gradient(to_bottom,black_32%,transparent_100%)]'
-        }`}
+        className="vara-holiday-backdrop fixed inset-x-0 top-0 h-[220px] opacity-40 pointer-events-none z-0 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)]"
       />
 
-      {/* Lightweight 60fps Canvas Particle & 3s Glitter Burst Overlay */}
+      {/* Subtle canvas particle overlay strictly behind all text, cards, and nav (z-0, DPR capped at 1.5) */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="vara-holiday-canvas fixed inset-0 w-full h-full pointer-events-none z-40"
+        className="vara-holiday-canvas fixed inset-0 w-full h-full pointer-events-none z-0"
       />
     </>
   );

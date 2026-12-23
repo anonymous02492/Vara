@@ -65,30 +65,35 @@ export const FLOATING_HOLIDAY_DATES: Partial<Record<HolidayId, HolidayDateRange[
   // 7. Eid al-Fitr (End of Ramadan — 2-day holiday window)
   'eid-fitr': [
     { start: '2026-03-20', end: '2026-03-21' },
+    // TODO: confirm official Nigerian FG moon-sighting / declaration date for 2027
     { start: '2027-03-09', end: '2027-03-10' },
     { start: '2028-02-26', end: '2028-02-27' },
   ],
   // 8. Good Friday (Friday before Easter Sunday)
   'good-friday': [
     { start: '2026-04-03', end: '2026-04-03' },
+    // TODO: confirm official Nigerian FG moon-sighting / declaration date for 2027
     { start: '2027-03-26', end: '2027-03-26' },
     { start: '2028-04-14', end: '2028-04-14' },
   ],
   // 9. Easter Monday (Day after Easter Sunday)
   'easter-monday': [
     { start: '2026-04-06', end: '2026-04-06' },
+    // TODO: confirm official Nigerian FG moon-sighting / declaration date for 2027
     { start: '2027-03-29', end: '2027-03-29' },
     { start: '2028-04-17', end: '2028-04-17' },
   ],
   // 10. Eid al-Adha / Eid el-Kabir (Feast of Sacrifice — 2-day holiday window)
   'eid-adha': [
     { start: '2026-05-27', end: '2026-05-28' },
+    // TODO: confirm official Nigerian FG moon-sighting / declaration date for 2027
     { start: '2027-05-16', end: '2027-05-17' },
     { start: '2028-05-05', end: '2028-05-06' },
   ],
   // 11. Eid al-Mawlid (Birth of Prophet Muhammad)
   'eid-mawlid': [
     { start: '2026-08-25', end: '2026-08-26' },
+    // TODO: confirm official Nigerian FG moon-sighting / declaration date for 2027
     { start: '2027-08-14', end: '2027-08-15' },
     { start: '2028-08-03', end: '2028-08-04' },
   ],
@@ -443,7 +448,7 @@ function notifyHolidayPrefChange(): void {
 export function areHolidayDecorationsDisabled(holidayId: string | null | undefined): boolean {
   if (!holidayId || typeof window === 'undefined') return false;
   try {
-    return sessionStorage.getItem(getHolidayOffStorageKey(holidayId)) === '1';
+    return localStorage.getItem(getHolidayOffStorageKey(holidayId)) === '1';
   } catch {
     return false;
   }
@@ -452,7 +457,7 @@ export function areHolidayDecorationsDisabled(holidayId: string | null | undefin
 export function disableHolidayDecorations(holidayId: string): void {
   if (!holidayId || typeof window === 'undefined') return;
   try {
-    sessionStorage.setItem(getHolidayOffStorageKey(holidayId), '1');
+    localStorage.setItem(getHolidayOffStorageKey(holidayId), '1');
   } catch {
     // Ignore storage quota or private browsing errors
   }
@@ -462,7 +467,7 @@ export function disableHolidayDecorations(holidayId: string): void {
 export function restoreHolidayDecorations(holidayId: string): void {
   if (!holidayId || typeof window === 'undefined') return;
   try {
-    sessionStorage.removeItem(getHolidayOffStorageKey(holidayId));
+    localStorage.removeItem(getHolidayOffStorageKey(holidayId));
     sessionStorage.removeItem(getHolidayDismissStorageKey(holidayId));
   } catch {
     // Ignore storage errors in private browsing
