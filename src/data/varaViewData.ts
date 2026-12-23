@@ -8,7 +8,7 @@ import type {
 } from '../types/varaView';
 
 export const VARA_VIEW_STORAGE_KEY = 'vara_view_coverage_v1';
-export const VARA_VIEW_SCHEMA_VERSION = 1;
+export const VARA_VIEW_SCHEMA_VERSION = 2;
 
 /**
  * Deterministic order in which Vara corridors light up during the sweep.
@@ -124,12 +124,12 @@ export const DEFAULT_VARA_REGIONS: VaraRegion[] = [
     shortName: 'Abuja',
     order: 6,
     status: 'upcoming',
-    partnerCount: 1,
+    partnerCount: 0,
     svgPathId: 'region-nigeria-abuja',
     d: 'M216,262 L272,256 L272,286 L268,308 L224,308 Z',
     labelPosition: { x: 245, y: 268 },
     tier: 'nigeria',
-    corridorSummary: 'Upcoming rollout hub. Early seller onboarding underway.',
+    corridorSummary: 'Planned rollout hub. Onboarding opens after Lagos launch.',
   },
   {
     id: 'nigeria-benue-kogi',
@@ -217,12 +217,12 @@ export const DEFAULT_VARA_REGIONS: VaraRegion[] = [
     shortName: 'Ikeja',
     order: 5,
     status: 'upcoming',
-    partnerCount: 1,
+    partnerCount: 0,
     svgPathId: 'region-ikeja-mainland',
     d: 'M616,144 L782,144 L796,216 L694,218 L608,214 Z',
     labelPosition: { x: 660, y: 184 },
     tier: 'lagos-inset',
-    corridorSummary: 'Upcoming Lagos mainland expansion zone.',
+    corridorSummary: 'Planned Lagos mainland expansion corridor.',
   },
   {
     id: 'amuwo-festac',
@@ -230,12 +230,12 @@ export const DEFAULT_VARA_REGIONS: VaraRegion[] = [
     shortName: 'Festac / Amuwo',
     order: 3,
     status: 'upcoming',
-    partnerCount: 1,
+    partnerCount: 0,
     svgPathId: 'region-amuwo-festac',
     d: 'M592,214 L694,218 L698,302 L606,306 L588,266 Z',
     labelPosition: { x: 644, y: 244 },
     tier: 'lagos-inset',
-    corridorSummary: 'Upcoming adjacent corridor directly north-west of Kirikiri.',
+    corridorSummary: 'Planned adjacent corridor directly north-west of Kirikiri.',
   },
   {
     id: 'yaba-surulere',
@@ -243,12 +243,12 @@ export const DEFAULT_VARA_REGIONS: VaraRegion[] = [
     shortName: 'Yaba / Surulere',
     order: 4,
     status: 'upcoming',
-    partnerCount: 1,
+    partnerCount: 0,
     svgPathId: 'region-yaba-surulere',
     d: 'M694,218 L796,216 L810,278 L792,318 L710,312 L698,302 Z',
     labelPosition: { x: 750, y: 242 },
     tier: 'lagos-inset',
-    corridorSummary: 'Upcoming creator, service, and student commerce corridor.',
+    corridorSummary: 'Planned creator, service, and student commerce corridor.',
   },
   {
     id: 'kirikiri-hub',
@@ -256,12 +256,12 @@ export const DEFAULT_VARA_REGIONS: VaraRegion[] = [
     shortName: 'Kirikiri Hub',
     order: 1,
     status: 'active',
-    partnerCount: 3,
+    partnerCount: 0,
     svgPathId: 'region-kirikiri-hub',
     d: 'M606,306 L698,302 L710,312 L708,390 L618,390 L600,352 Z',
     labelPosition: { x: 656, y: 318 },
     tier: 'lagos-inset',
-    corridorSummary: 'Active primary hub. Fast same-day pickups and verified sellers.',
+    corridorSummary: 'Primary launch corridor. Partner onboarding starts at launch.',
   },
   {
     id: 'apapa-tincan',
@@ -269,12 +269,12 @@ export const DEFAULT_VARA_REGIONS: VaraRegion[] = [
     shortName: 'Apapa / Tin Can',
     order: 2,
     status: 'active',
-    partnerCount: 3,
+    partnerCount: 0,
     svgPathId: 'region-apapa-tincan',
     d: 'M710,312 L792,318 L796,392 L762,404 L708,390 Z',
     labelPosition: { x: 754, y: 332 },
     tier: 'lagos-inset',
-    corridorSummary: 'Active port & logistics corridor adjacent to Kirikiri.',
+    corridorSummary: 'Adjacent launch corridor along the port and logistics axis.',
   },
   {
     id: 'badagry-ojo',
@@ -304,118 +304,11 @@ export const DEFAULT_VARA_REGIONS: VaraRegion[] = [
   },
 ];
 
-export const DEFAULT_VARA_PINS: VaraPin[] = [
-  {
-    id: 'pin-kiritech',
-    name: 'KiriTech Hub',
-    category: 'store',
-    regionId: 'kirikiri-hub',
-    areaLabel: 'Kirikiri Town, Lagos',
-    verified: true,
-    coordinates: { x: 642, y: 338 },
-    shortNote: 'Chargers, audio gear, and everyday electronics with same-day local pickup.',
-    searchHint: 'Gadgets',
-  },
-  {
-    id: 'pin-amina-glow',
-    name: 'Amina Glow Studio',
-    category: 'store',
-    regionId: 'kirikiri-hub',
-    areaLabel: 'Kirikiri Road, Lagos',
-    verified: true,
-    coordinates: { x: 684, y: 362 },
-    shortNote: 'Curated skincare essentials and cosmetics sourced from verified distributors.',
-    searchHint: 'Skincare',
-  },
-  {
-    id: 'pin-chidi-fix',
-    name: 'Chidi QuickFix Electronics',
-    category: 'service',
-    regionId: 'kirikiri-hub',
-    areaLabel: 'Kirikiri Phase 2',
-    verified: true,
-    coordinates: { x: 628, y: 370 },
-    shortNote: 'Phone screen replacement, laptop tune-ups, and same-day diagnostics.',
-    searchHint: 'Service',
-  },
-  {
-    id: 'pin-tincan-essentials',
-    name: 'TinCan Essentials',
-    category: 'store',
-    regionId: 'apapa-tincan',
-    areaLabel: 'Tin Can Island, Apapa',
-    verified: true,
-    coordinates: { x: 756, y: 356 },
-    shortNote: 'Power banks, surge protectors, and work accessories near the port axis.',
-    searchHint: 'Power',
-  },
-  {
-    id: 'pin-dockside-dispatch',
-    name: 'Dockside Dispatch Co.',
-    category: 'service',
-    regionId: 'apapa-tincan',
-    areaLabel: 'Apapa Wharf Road',
-    verified: true,
-    coordinates: { x: 768, y: 384 },
-    shortNote: 'Reliable bike dispatch linking Kirikiri, Apapa, and mainland drop-offs.',
-    searchHint: 'Delivery',
-  },
-  {
-    id: 'pin-tolu-audio',
-    name: 'Tolu Audio & Accessories',
-    category: 'seller',
-    regionId: 'apapa-tincan',
-    areaLabel: 'Marine Beach, Apapa',
-    verified: false,
-    coordinates: { x: 726, y: 354 },
-    shortNote: 'Independent seller carrying studio earbuds, mics, and cables. Verification in review.',
-    searchHint: 'Headphones',
-  },
-  {
-    id: 'pin-festac-care',
-    name: 'Festac Care Corner',
-    category: 'store',
-    regionId: 'amuwo-festac',
-    areaLabel: '2nd Avenue, Festac',
-    verified: true,
-    coordinates: { x: 642, y: 268 },
-    shortNote: 'Pre-launch partner store joining the upcoming Amuwo-Odofin corridor.',
-    searchHint: 'Cosmetics',
-  },
-  {
-    id: 'pin-yaba-desk',
-    name: 'Yaba Design & Print Desk',
-    category: 'service',
-    regionId: 'yaba-surulere',
-    areaLabel: 'Sabo, Yaba',
-    verified: true,
-    coordinates: { x: 748, y: 274 },
-    shortNote: 'On-demand branding, printing, and product photography joining in phase 4.',
-    searchHint: 'Studio',
-  },
-  {
-    id: 'pin-ikeja-gear',
-    name: 'Ikeja Gear Traders',
-    category: 'seller',
-    regionId: 'ikeja-mainland',
-    areaLabel: 'Allen Axis, Ikeja',
-    verified: false,
-    coordinates: { x: 722, y: 178 },
-    shortNote: 'Waitlisted laptop and accessory seller preparing for mainland launch.',
-    searchHint: 'Laptop',
-  },
-  {
-    id: 'pin-wuse-atelier',
-    name: 'Wuse Mobile Atelier',
-    category: 'seller',
-    regionId: 'nigeria-abuja',
-    areaLabel: 'Wuse II, Abuja',
-    verified: true,
-    coordinates: { x: 244, y: 290 },
-    shortNote: 'Early founding seller anchoring Vara’s upcoming Abuja FCT rollout.',
-    searchHint: 'Mobile',
-  },
-];
+/**
+ * Intentionally empty at launch: zero sample, mock, or placeholder partner pins.
+ * Real partner records populate this list through app state / localStorage.
+ */
+export const DEFAULT_VARA_PINS: VaraPin[] = [];
 
 export function getDefaultVaraViewState(): VaraViewState {
   return {
@@ -441,6 +334,8 @@ function isValidRegion(value: unknown): value is VaraRegion {
     typeof r.status === 'string' &&
     VALID_STATUSES.has(r.status as RegionStatus) &&
     typeof r.partnerCount === 'number' &&
+    Number.isFinite(r.partnerCount) &&
+    r.partnerCount >= 0 &&
     typeof r.svgPathId === 'string' &&
     typeof r.d === 'string' &&
     !!r.labelPosition &&
@@ -512,6 +407,7 @@ export function loadVaraViewState(): VaraViewLoadResult {
     if (
       !parsed ||
       typeof parsed !== 'object' ||
+      parsed.version !== VARA_VIEW_SCHEMA_VERSION ||
       !Array.isArray(parsed.regions) ||
       !Array.isArray(parsed.pins) ||
       !Array.isArray(parsed.expansionOrder)
@@ -519,8 +415,8 @@ export function loadVaraViewState(): VaraViewLoadResult {
       persistVaraViewState(defaults);
       return {
         state: defaults,
-        usedFallback: true,
-        fallbackReason: 'invalid',
+        usedFallback: parsed?.version !== VARA_VIEW_SCHEMA_VERSION ? false : true,
+        fallbackReason: parsed?.version !== VARA_VIEW_SCHEMA_VERSION ? null : 'invalid',
         skippedPinsCount: 0,
       };
     }

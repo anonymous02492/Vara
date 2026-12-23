@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -11,6 +12,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { loadVaraViewState } from '../../data/varaViewData';
 import type {
   PinCategory,
@@ -73,6 +75,7 @@ function getRegionColors(region: VaraRegion, isLit: boolean) {
 }
 
 export function VaraView({ onFilterListings }: VaraViewProps) {
+  const { user, userRole, isUserAdmin, isEmailVerified } = useAuth();
   const [loadResult] = useState<VaraViewLoadResult>(() => loadVaraViewState());
   const [fallbackDismissed, setFallbackDismissed] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterValue>('all');
@@ -276,17 +279,23 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
   const fallbackMessage = useMemo(() => {
     if (!loadResult.usedFallback) return null;
     if (loadResult.fallbackReason === 'corrupted') {
-      return 'Saved coverage data could not be read. Restored Vara’s default footprint.';
+      return 'Saved coverage data could not be read. Reset to 0 partners and Vara’s default rollout map.';
     }
     if (loadResult.skippedPinsCount > 0) {
       return `Loaded saved coverage data. Skipped ${loadResult.skippedPinsCount} ${
         loadResult.skippedPinsCount === 1 ? 'pin' : 'pins'
       } with an unknown region reference.`;
     }
-    return 'No valid saved coverage state was found. Showing Vara’s default seed footprint.';
+    return 'No valid saved coverage state was found. Showing 0 partners across Vara’s rollout map.';
   }, [loadResult]);
 
   const sweepComplete = reducedMotion || revealedCount >= expansionOrder.length;
+  const hasPartners = validPins.length > 0;
+  const onboardingCta = isUserAdmin
+    ? { to: '/admin', label: 'Open admin intake' }
+    : user && userRole === 'vendor' && isEmailVerified
+    ? { to: '/vendor', label: 'Open vendor portal' }
+    : { to: '/auth', label: 'Register as a partner' };
 
   return (
     <section
@@ -309,8 +318,9 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
             Vara, growing everyday.
           </h2>
           <p className="mt-2 text-sm sm:text-[15px] text-[#525252] leading-relaxed">
-            Active verified hubs are lit in lime, upcoming rollout corridors are outlined, and
-            every uncolored region marks where Vara has not expanded yet.
+            {hasPartners
+              ? 'Active partner zones are lit in lime, upcoming rollout corridors are outlined, and every uncolored region marks where Vara has not expanded yet.'
+              : 'Launch corridors are lit in lime, upcoming rollout zones are outlined, and every uncolored region marks where Vara has not expanded yet. Onboarding opens at launch.'}
           </p>
         </div>
 
@@ -329,7 +339,8 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
       {/* Unboxed Quantitative Coverage Summary */}
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm font-semibold text-[#525252] tabular-nums">
         <span>
-          <strong className="text-[#0D0D0D]">{regionStats.active}</strong> active zones
+          <strong className="text-[#0D0D0D]">{regionStats.active}</strong>{' '}
+          {hasPartners ? 'active zones' : 'launch corridors'}
         </span>
         <span aria-hidden="true">·</span>
         <span>
@@ -341,7 +352,8 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
         </span>
         <span aria-hidden="true">·</span>
         <span>
-          <strong className="text-[#0D0D0D]">{validPins.length}</strong> mapped partners
+          <strong className="text-[#0D0D0D]">{validPins.length}</strong>{' '}
+          {validPins.length === 1 ? 'active partner' : 'active partners'}
         </span>
       </div>
 
@@ -401,7 +413,11 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
         </div>
 
         <p className="text-xs font-medium text-[#525252]">
-          {sweepComplete ? 'Sweep complete · Select any pin to inspect' : 'Lighting active & upcoming corridors…'}
+          {!sweepComplete
+            ? 'Lighting launch & upcoming corridors…'
+            : hasPartners
+            ? 'Sweep complete · Select any pin to inspect'
+            : 'Sweep complete · 0 active partners yet'}
         </p>
       </div>
 
@@ -414,7 +430,11 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
               viewBox="0 0 960 520"
               preserveAspectRatio="xMidYMid meet"
               role="img"
-              aria-label="VaraView coverage map showing active Kirikiri and Apapa hubs in Lagos, upcoming rollout corridors, and uncolored areas across Nigeria"
+              aria-label={
+                hasPartners
+                  ? 'VaraView coverage map showing active Kirikiri and Apapa hubs in Lagos, upcoming rollout corridors, and uncolored areas across Nigeria'
+                  : 'VaraView rollout map showing planned Kirikiri and Apapa launch corridors in Lagos, upcoming expansion zones, and uncolored areas across Nigeria with 0 active partners yet'
+              }
               className="w-full h-auto block select-none"
             >
               {/* Frame Headers */}
@@ -760,12 +780,37 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
             </svg>
           </div>
 
+          {/* Honest Non-Blocking Pre-Launch Empty State Panel */}
+          {!hasPartners && (
+            <div
+              role="status"
+              className="px-4 py-3 bg-[#F7F5F0] border-t-[1.5px] border-[#0D0D0D]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-[#0D0D0D]">
+                  0 active partners yet — onboarding starts at launch.
+                </p>
+                <p className="text-xs text-[#525252]">
+                  No sample pins or unverified counts are displayed here. Pins appear as real
+                  partners join.
+                </p>
+              </div>
+              <Link
+                to={onboardingCta.to}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-extrabold text-[#0D0D0D] bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#B9EE00] transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>{onboardingCta.label}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
+
           {/* Clean Inline Map Legend */}
           <div className="px-4 py-3 bg-white border-t-[1.5px] border-[#0D0D0D]/15 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-[#525252]">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-[3px] bg-[#C8FF00] border border-[#0D0D0D]" aria-hidden="true" />
-                <span>Active zone</span>
+                <span>{hasPartners ? 'Active zone' : 'Launch corridor'}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-[3px] bg-[#ECF2D6] border border-dashed border-[#3F4A1E]" aria-hidden="true" />
@@ -876,8 +921,9 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
               <div className="pb-3 border-b border-[#0D0D0D]/15">
                 <h3 className="text-base font-extrabold text-[#0D0D0D]">Rollout sequence</h3>
                 <p className="mt-0.5 text-xs text-[#525252]">
-                  Ordered path from our Kirikiri anchor hub outward. Select a zone or pin to
-                  inspect details.
+                  {hasPartners
+                    ? 'Ordered path from our Kirikiri anchor hub outward. Select a zone or pin to inspect details.'
+                    : 'Ordered rollout path from Kirikiri outward. Every zone starts at 0 partners until launch onboarding begins.'}
                 </p>
               </div>
 
@@ -885,6 +931,10 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
                 {orderedCorridors.map((corridor, idx) => {
                   const isLit = litRegionIds.has(corridor.id);
                   const isFocused = focusedRegionId === corridor.id;
+                  const statusText =
+                    corridor.status === 'active' && !hasPartners
+                      ? 'Launch corridor'
+                      : STATUS_LABEL[corridor.status];
                   return (
                     <li key={corridor.id}>
                       <button
@@ -907,7 +957,7 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
                               {corridor.shortName}
                             </p>
                             <p className="text-[11px] text-[#737373] truncate tabular-nums">
-                              {STATUS_LABEL[corridor.status]} · {corridor.partnerCount}{' '}
+                              {statusText} · {corridor.partnerCount}{' '}
                               {corridor.partnerCount === 1 ? 'partner' : 'partners'}
                             </p>
                           </div>
@@ -929,8 +979,7 @@ export function VaraView({ onFilterListings }: VaraViewProps) {
               </ol>
 
               <p className="mt-4 pt-3 border-t border-[#0D0D0D]/15 text-[11px] text-[#737373] leading-relaxed">
-                Unlisted states across Nigeria remain uncolored until verified local partners
-                launch there.
+                Unlisted states across Nigeria remain uncolored until real partners launch there.
               </p>
             </div>
           )}
