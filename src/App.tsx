@@ -6,7 +6,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { DevToolsBar } from './components/DevToolsBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HolidayBanner } from './components/HolidayBanner';
-import { HolidayEffectLayer } from './components/HolidayEffectLayer';
+import { HolidayEffects } from './components/HolidayEffects';
 import { LocationBadge } from './components/LocationBadge';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -108,10 +108,16 @@ function MarketplaceShell() {
   useEffect(() => {
     const root = document.documentElement;
     if (holidayTheme) {
+      root.style.setProperty('--holiday-primary', holidayTheme.accentColor);
+      root.style.setProperty('--holiday-secondary', holidayTheme.secondaryColor);
       root.style.setProperty('--holiday-accent', holidayTheme.accentColor);
+      root.style.setProperty('--holiday-glow', holidayTheme.glowColor);
       root.dataset.holiday = holidayTheme.id;
     } else {
+      root.style.removeProperty('--holiday-primary');
+      root.style.removeProperty('--holiday-secondary');
       root.style.removeProperty('--holiday-accent');
+      root.style.removeProperty('--holiday-glow');
       delete root.dataset.holiday;
     }
   }, [holidayTheme]);
@@ -138,7 +144,7 @@ function MarketplaceShell() {
         holidayTheme={holidayTheme}
       />
       <VerificationBanner />
-      <HolidayEffectLayer theme={holidayTheme} />
+      <HolidayEffects theme={holidayTheme} />
 
       <div className="flex-1 w-full overflow-x-hidden">
         <Routes>
@@ -150,6 +156,7 @@ function MarketplaceShell() {
                 onSearchChange={setSearchQuery}
                 refreshTick={refreshTick}
                 onDataSeeded={() => setRefreshTick((n) => n + 1)}
+                holidayTheme={holidayTheme}
               />
             }
           />

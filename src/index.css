@@ -113,36 +113,66 @@
   animation: vara-slide-in-right 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-@keyframes vara-snowfall {
+@keyframes vara-glitter-sweep {
   0% {
-    transform: translate3d(0, -10px, 0);
+    transform: translateX(-120%) skewX(-22deg);
+    opacity: 0;
   }
-  50% {
-    transform: translate3d(12px, 52vh, 0);
+  18% {
+    opacity: 0.7;
+  }
+  38% {
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
   }
   100% {
-    transform: translate3d(-8px, 104vh, 0);
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
   }
 }
 
-.vara-snowflake {
+@keyframes vara-glitter-pulse {
+  0%, 72%, 100% {
+    filter: drop-shadow(0 0 0px transparent);
+    transform: scale(1);
+  }
+  82% {
+    filter: drop-shadow(0 0 10px var(--holiday-primary, #FBBF24));
+    transform: scale(1.14);
+  }
+  90% {
+    filter: drop-shadow(0 0 4px var(--holiday-primary, #FBBF24));
+    transform: scale(1.03);
+  }
+}
+
+.vara-glitter-sweep {
   position: absolute;
-  top: -10px;
-  border-radius: 9999px;
-  background-color: #FFFFFF;
-  box-shadow: 0 0 2px rgba(13, 13, 13, 0.2);
-  animation-name: vara-snowfall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
+  inset: 0;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    transparent 100%
+  );
+  animation: vara-glitter-sweep 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.vara-glitter-pulse {
+  animation: vara-glitter-pulse 3s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-vara-fade,
-  .animate-vara-drawer {
+  .animate-vara-drawer,
+  .vara-glitter-sweep,
+  .vara-glitter-pulse {
     animation: none;
   }
-  .vara-snow-layer {
+  .vara-glitter-sweep,
+  .vara-holiday-canvas,
+  .vara-holiday-backdrop {
     display: none;
   }
   .vara-card:hover,

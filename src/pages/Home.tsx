@@ -11,6 +11,7 @@ import { useToast } from '../context/ToastContext';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from '../firebase';
 import { listApprovedStores, listProducts, seedSampleMarketplace } from '../services/db';
 import type { Product, Store } from '../types';
+import type { HolidayTheme } from '../utils/holidayTheme';
 import { VARA_IMAGES } from '../utils/format';
 
 type CategoryFilter =
@@ -56,9 +57,16 @@ interface HomeProps {
   onSearchChange: (q: string) => void;
   refreshTick: number;
   onDataSeeded?: () => void;
+  holidayTheme?: HolidayTheme | null;
 }
 
-export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }: HomeProps) {
+export function Home({
+  searchQuery,
+  onSearchChange,
+  refreshTick,
+  onDataSeeded,
+  holidayTheme = null,
+}: HomeProps) {
   const { user, profile, isUserAdmin } = useAuth();
   const { addItem, openDrawer } = useCart();
   const { showToast } = useToast();
@@ -172,13 +180,49 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
   return (
     <main className="pb-28 md:pb-24">
       {/* Compact High-Contrast Hero — keeps search, filters & listings above the fold */}
-      <section className="border-b-[1.5px] border-[#0D0D0D] bg-[#0D0D0D] text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
+      <section
+        style={
+          holidayTheme
+            ? {
+                borderBottomColor: 'var(--holiday-primary)',
+                boxShadow: 'inset 0 -30px 70px -25px var(--holiday-glow), 0 6px 28px -6px var(--holiday-glow)',
+              }
+            : undefined
+        }
+        className={`relative overflow-hidden bg-[#0D0D0D] text-white ${
+          holidayTheme ? 'border-b-[2.5px]' : 'border-b-[1.5px] border-[#0D0D0D]'
+        }`}
+      >
+        {/* Subtle festive ambient halo behind hero content */}
+        {holidayTheme && (
+          <div
+            aria-hidden="true"
+            style={{ background: holidayTheme.backdropTint }}
+            className="absolute inset-0 pointer-events-none opacity-90"
+          />
+        )}
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#C8FF00] text-[#0D0D0D] text-xs font-extrabold rounded-md">
-                <ShieldCheck className="w-3.5 h-3.5 stroke-[2.4]" />
-                <span>Verified marketplace</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#C8FF00] text-[#0D0D0D] text-xs font-extrabold rounded-md">
+                  <ShieldCheck className="w-3.5 h-3.5 stroke-[2.4]" />
+                  <span>Verified marketplace</span>
+                </div>
+                {holidayTheme && (
+                  <div
+                    style={{
+                      background: holidayTheme.bannerBg,
+                      color: holidayTheme.bannerTextColor,
+                      borderColor: 'var(--holiday-primary)',
+                      boxShadow: '0 0 14px var(--holiday-glow)',
+                    }}
+                    className="vara-glitter-pulse inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-extrabold rounded-md border"
+                  >
+                    <span aria-hidden="true">{holidayTheme.badgeEmoji}</span>
+                    <span>{holidayTheme.shortLabel}</span>
+                  </div>
+                )}
               </div>
 
               <h1
@@ -219,7 +263,17 @@ export function Home({ searchQuery, onSearchChange, refreshTick, onDataSeeded }:
             </div>
 
             <div className="hidden lg:block lg:col-span-5">
-              <div className="relative h-52 rounded-xl overflow-hidden border-[1.5px] border-[#C8FF00] bg-[#1F1F1F]">
+              <div
+                style={
+                  holidayTheme
+                    ? {
+                        borderColor: 'var(--holiday-primary)',
+                        boxShadow: '0 0 26px var(--holiday-glow)',
+                      }
+                    : undefined
+                }
+                className="relative h-52 rounded-xl overflow-hidden border-[1.5px] border-[#C8FF00] bg-[#1F1F1F]"
+              >
                 <SafeImage
                   src={VARA_IMAGES.hero}
                   alt="Curated essentials from verified sellers including headphones, laptop, power bank, and skincare"

@@ -53,9 +53,21 @@ export function Navbar({ searchQuery = '', onSearchChange, holidayTheme = null }
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur border-b-[1.5px] border-[#0A0A0A]">
+      <header
+        style={
+          holidayTheme
+            ? {
+                borderBottomColor: 'var(--holiday-primary)',
+                boxShadow: '0 4px 20px var(--holiday-glow)',
+              }
+            : undefined
+        }
+        className={`sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur ${
+          holidayTheme ? 'border-b-[2.5px]' : 'border-b-[1.5px] border-[#0A0A0A]'
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6 min-w-0">
-          {/* Brand Logo + Subtle Holiday Badge + Location Badge */}
+          {/* Brand Logo + Floating Festive Pill + Location Badge */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
             <Link
               to="/"
@@ -67,10 +79,14 @@ export function Navbar({ searchQuery = '', onSearchChange, holidayTheme = null }
                 <span
                   title={holidayTheme.name}
                   aria-label={holidayTheme.name}
-                  style={{ borderColor: 'var(--holiday-accent)' }}
-                  className="hidden min-[420px]:inline-flex items-center justify-center w-5 h-5 rounded-full bg-white border-[1.5px] text-[11px] leading-none shrink-0"
+                  style={{
+                    borderColor: 'var(--holiday-primary)',
+                    boxShadow: '0 0 12px var(--holiday-glow)',
+                  }}
+                  className="vara-glitter-pulse hidden min-[420px]:inline-flex items-center gap-1 px-1.5 xl:px-2 py-0.5 rounded-full bg-[#0A0A0A] text-[#F7F5F0] border-[1.5px] text-[10px] font-extrabold leading-none shrink-0"
                 >
-                  {holidayTheme.badgeEmoji}
+                  <span aria-hidden="true" className="text-[11px]">{holidayTheme.badgeEmoji}</span>
+                  <span className="hidden xl:inline tracking-tight">{holidayTheme.shortLabel}</span>
                 </span>
               )}
             </Link>
