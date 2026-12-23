@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { AlertTriangle, MailWarning } from 'lucide-react';
+import { BrandLogo } from './components/BrandLogo';
 import { CartDrawer } from './components/CartDrawer';
 import { DevToolsBar } from './components/DevToolsBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -174,16 +175,17 @@ function MarketplaceShell() {
       </div>
 
       <footer className="border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-[#F7F5F0] pb-24 md:pb-10 pt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 min-w-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-base font-extrabold tracking-tight text-white">Vara</span>
-              <span className="w-2 h-2 rounded-full bg-[#C8FF00]" aria-hidden="true" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 text-xs">
+          <div className="flex flex-col items-start gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-nowrap">
+              <Link to="/" aria-label="Vara home" className="flex items-center shrink-0">
+                <BrandLogo variant="footer" />
+              </Link>
+              <LocationBadge variant="footer" />
             </div>
-            <LocationBadge variant="footer" />
-            <span className="text-[#A3A3A3] hidden lg:inline ml-1">
-              Verified Marketplace for Products & Services
-            </span>
+            <p className="text-[#A3A3A3]">
+              Verified Marketplace for Products & Services · © {new Date().getFullYear()} Vara
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-5 font-bold text-[#D4D4D4]">
             <Link to="/" className="hover:text-[#C8FF00]">Marketplace</Link>

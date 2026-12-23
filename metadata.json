@@ -1,6 +1,6 @@
 {
   "name": "Project Vara",
   "description": "Verified multi-vendor campus marketplace for gadgets, cosmetics, and campus services with buyer storefront, vendor portal, and admin governance.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
