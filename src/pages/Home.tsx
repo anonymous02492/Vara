@@ -6,12 +6,14 @@ import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { SafeImage } from '../components/SafeImage';
 import { StatusBadge } from '../components/StatusBadge';
+import { VaraView } from '../components/vara-view/VaraView';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from '../firebase';
 import { listApprovedStores, listProducts, seedSampleMarketplace } from '../services/db';
 import type { Product, Store } from '../types';
+import type { VaraPin } from '../types/varaView';
 import type { HolidayTheme } from '../utils/holidayTheme';
 import { VARA_IMAGES } from '../utils/format';
 
@@ -155,6 +157,28 @@ export function Home({
     addItem(product, quantity);
     showToast(`Added ${quantity} × ${product.name} to cart.`, 'success');
     openDrawer();
+  };
+
+  const handleFilterFromPin = (pin: VaraPin) => {
+    if (pin.category === 'service') {
+      setActiveCategory('Services');
+      onSearchChange('');
+    } else if (pin.category === 'seller') {
+      setActiveCategory('Independent Sellers');
+      onSearchChange('');
+    } else if (pin.searchHint) {
+      setActiveCategory('All');
+      onSearchChange(pin.searchHint);
+    } else {
+      setActiveCategory('All');
+      onSearchChange('');
+    }
+    showToast(`Showing listings matching ${pin.name}.`, 'info');
+    const target = document.getElementById('catalog');
+    if (target) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    }
   };
 
   const handleInlineSeed = async () => {
@@ -537,6 +561,8 @@ export function Home({
           </div>
         )}
       </section>
+
+      <VaraView onFilterListings={handleFilterFromPin} />
 
       <ProductModal
         product={selectedProduct}
