@@ -113,10 +113,37 @@
   animation: vara-slide-in-right 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes vara-snowfall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  50% {
+    transform: translate3d(12px, 52vh, 0);
+  }
+  100% {
+    transform: translate3d(-8px, 104vh, 0);
+  }
+}
+
+.vara-snowflake {
+  position: absolute;
+  top: -10px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  box-shadow: 0 0 2px rgba(13, 13, 13, 0.2);
+  animation-name: vara-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-vara-fade,
   .animate-vara-drawer {
     animation: none;
+  }
+  .vara-snow-layer {
+    display: none;
   }
   .vara-card:hover,
   .vara-btn-accent:hover:not(:disabled) {

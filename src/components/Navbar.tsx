@@ -16,13 +16,15 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { BrandLogo } from './BrandLogo';
 import { LocationBadge } from './LocationBadge';
+import type { HolidayTheme } from '../utils/holidayTheme';
 
 interface NavbarProps {
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
+  holidayTheme?: HolidayTheme | null;
 }
 
-export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
+export function Navbar({ searchQuery = '', onSearchChange, holidayTheme = null }: NavbarProps) {
   const { user, profile, userRole, isUserAdmin, isEmailVerified, logout } = useAuth();
   const { itemCount, openDrawer } = useCart();
   const location = useLocation();
@@ -53,14 +55,24 @@ export function Navbar({ searchQuery = '', onSearchChange }: NavbarProps) {
     <>
       <header className="sticky top-0 z-40 w-full bg-[#F7F5F0]/95 backdrop-blur border-b-[1.5px] border-[#0A0A0A]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6 min-w-0">
-          {/* Brand Logo + Location Badge */}
+          {/* Brand Logo + Subtle Holiday Badge + Location Badge */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
             <Link
               to="/"
               aria-label="Vara home"
-              className="whitespace-nowrap shrink-0 flex items-center"
+              className="whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
               <BrandLogo variant="header" />
+              {holidayTheme && (
+                <span
+                  title={holidayTheme.name}
+                  aria-label={holidayTheme.name}
+                  style={{ borderColor: 'var(--holiday-accent)' }}
+                  className="hidden min-[420px]:inline-flex items-center justify-center w-5 h-5 rounded-full bg-white border-[1.5px] text-[11px] leading-none shrink-0"
+                >
+                  {holidayTheme.badgeEmoji}
+                </span>
+              )}
             </Link>
             <LocationBadge variant="header" />
           </div>

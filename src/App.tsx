@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AlertTriangle, MailWarning } from 'lucide-react';
 import { BrandLogo } from './components/BrandLogo';
 import { CartDrawer } from './components/CartDrawer';
 import { DevToolsBar } from './components/DevToolsBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { HolidayBanner } from './components/HolidayBanner';
+import { HolidayEffectLayer } from './components/HolidayEffectLayer';
 import { LocationBadge } from './components/LocationBadge';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -14,6 +16,7 @@ import { CartProvider } from './context/CartContext';
 import { LocationProvider } from './context/LocationContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from './firebase';
+import { getActiveHolidayTheme } from './utils/holidayTheme';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { Auth } from './pages/Auth';
 import { Checkout } from './pages/Checkout';
@@ -93,8 +96,25 @@ function VerificationBanner() {
 
 function MarketplaceShell() {
   const { isUserAdmin } = useAuth();
+  const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
+
+  const holidayTheme = useMemo(
+    () => getActiveHolidayTheme(new Date(), location.search),
+    [location.search]
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (holidayTheme) {
+      root.style.setProperty('--holiday-accent', holidayTheme.accentColor);
+      root.dataset.holiday = holidayTheme.id;
+    } else {
+      root.style.removeProperty('--holiday-accent');
+      delete root.dataset.holiday;
+    }
+  }, [holidayTheme]);
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0A0A0A]">
@@ -111,8 +131,14 @@ function MarketplaceShell() {
         </div>
       )}
 
-      <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+      <HolidayBanner theme={holidayTheme} />
+      <Navbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        holidayTheme={holidayTheme}
+      />
       <VerificationBanner />
+      <HolidayEffectLayer theme={holidayTheme} />
 
       <div className="flex-1 w-full overflow-x-hidden">
         <Routes>
