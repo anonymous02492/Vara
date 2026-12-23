@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AlertTriangle, MailWarning } from 'lucide-react';
 import { BrandLogo } from './components/BrandLogo';
@@ -10,11 +10,18 @@ import { HolidayEffects } from './components/HolidayEffects';
 import { LocationBadge } from './components/LocationBadge';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { TermsGate } from './components/TermsGate';
 import { ToastContainer } from './components/Toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { LocationProvider } from './context/LocationContext';
 import { ToastProvider, useToast } from './context/ToastContext';
+import {
+  TERMS_STORAGE_KEY,
+  readTermsAcceptance,
+  saveTermsAcceptance,
+  type TermsAcceptanceRecord,
+} from './data/varaTerms';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from './firebase';
 import { useHolidayTheme } from './hooks/useHolidayTheme';
 import { AdminDashboard } from './pages/AdminDashboard';
@@ -99,6 +106,41 @@ function MarketplaceShell() {
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
+  const [termsRecord, setTermsRecord] = useState<TermsAcceptanceRecord | null>(() =>
+    readTermsAcceptance()
+  );
+  const [termsManualOpen, setTermsManualOpen] = useState(false);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+
+  const termsAccepted = Boolean(termsRecord?.accepted);
+
+  // Sync Terms acceptance across tabs (e.g. clearing localStorage or revoking acceptance)
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === TERMS_STORAGE_KEY) {
+        setTermsRecord(readTermsAcceptance());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  // Make the underlying marketplace shell inert while the Terms gate is locked
+  useEffect(() => {
+    const node = shellRef.current;
+    if (!node) return;
+    if (!termsAccepted) {
+      node.setAttribute('inert', '');
+    } else {
+      node.removeAttribute('inert');
+    }
+  }, [termsAccepted]);
+
+  const handleAcceptTerms = () => {
+    const saved = saveTermsAcceptance();
+    setTermsRecord(saved);
+    setTermsManualOpen(false);
+  };
 
   const {
     detectedHoliday,
@@ -126,7 +168,14 @@ function MarketplaceShell() {
   }, [holidayTheme]);
 
   return (
-    <div className="relative isolate min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0A0A0A]">
+    <>
+      <div
+        ref={shellRef}
+        aria-hidden={!termsAccepted}
+        className={`relative isolate min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F5F0] text-[#0A0A0A] ${
+          !termsAccepted ? 'pointer-events-none select-none' : ''
+        }`}
+      >
       {firebaseConfigMissing && (
         <div
           role="alert"
@@ -274,6 +323,13 @@ function MarketplaceShell() {
             {isUserAdmin && (
               <Link to="/admin" className="hover:text-[#C8FF00]">Admin</Link>
             )}
+            <button
+              type="button"
+              onClick={() => setTermsManualOpen(true)}
+              className="hover:text-[#C8FF00] cursor-pointer"
+            >
+              Terms
+            </button>
           </div>
           </div>
         </div>
@@ -283,6 +339,15 @@ function MarketplaceShell() {
       <DevToolsBar onDataSeeded={() => setRefreshTick((n) => n + 1)} />
       <ToastContainer />
     </div>
+
+    <TermsGate
+      accepted={termsAccepted}
+      manualOpen={termsManualOpen}
+      acceptedAt={termsRecord?.acceptedAt ?? null}
+      onAccept={handleAcceptTerms}
+      onCloseManual={() => setTermsManualOpen(false)}
+    />
+    </>
   );
 }
 
