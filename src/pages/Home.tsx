@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin, Search, ShieldCheck, Sparkles, Store as StoreIcon } from 'lucide-react';
+import { HolidayEffects } from '../components/HolidayEffects';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { SafeImage } from '../components/SafeImage';
@@ -192,11 +193,14 @@ export function Home({
       >
         {/* Gentle low-opacity holiday radial tint strictly behind hero content */}
         {holidayTheme && (
-          <div
-            aria-hidden="true"
-            style={{ background: holidayTheme.backdropTint }}
-            className="absolute inset-0 pointer-events-none opacity-35"
-          />
+          <>
+            <div
+              aria-hidden="true"
+              style={{ background: holidayTheme.backdropTint }}
+              className="absolute inset-0 pointer-events-none opacity-35"
+            />
+            <HolidayEffects theme={holidayTheme} scope="hero" />
+          </>
         )}
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
