@@ -292,18 +292,20 @@ export function CartDrawer() {
                   id="cart-confirm-title"
                   className="text-base font-extrabold text-[#0D0D0D] leading-snug"
                 >
-                  {pendingAction.type === 'remove'
-                    ? 'Remove item from cart?'
-                    : 'Clear entire cart?'}
+                  Are you sure?
                 </h3>
                 <p id="cart-confirm-desc" className="mt-1 text-xs sm:text-sm text-[#525252]">
-                  {pendingAction.type === 'remove'
-                    ? 'Are you sure you want to remove this item?'
-                    : `This will remove all ${itemCount} ${
-                        itemCount === 1 ? 'item' : 'items'
-                      } from ${groupedByStore.length} ${
-                        groupedByStore.length === 1 ? 'seller' : 'sellers'
-                      }.`}
+                  {pendingAction.type === 'remove' ? (
+                    <>
+                      Do you want to remove{' '}
+                      <strong className="text-[#0D0D0D]">{pendingAction.item.name}</strong> from
+                      your cart?
+                    </>
+                  ) : (
+                    `Do you want to remove all ${itemCount} ${
+                      itemCount === 1 ? 'item' : 'items'
+                    } from your cart?`
+                  )}
                 </p>
               </div>
             </div>
@@ -342,9 +344,9 @@ export function CartDrawer() {
                 ref={confirmBtnRef}
                 type="button"
                 onClick={handleConfirmAction}
-                className="min-h-[40px] px-4 py-2 text-sm font-extrabold text-white bg-rose-700 border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-rose-800 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D]"
+                className="min-h-[40px] px-4 py-2 text-sm font-extrabold text-white bg-red-600 border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-red-700 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D]"
               >
-                {pendingAction.type === 'remove' ? 'Remove' : 'Clear cart'}
+                {pendingAction.type === 'remove' ? 'Yes, remove' : 'Yes, clear cart'}
               </button>
             </div>
           </div>
