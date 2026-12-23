@@ -28,7 +28,9 @@ interface CartContextValue {
   closeDrawer: () => void;
   toggleDrawer: () => void;
   addItem: (product: Product, quantity?: number) => void;
+  addItems: (products: Product[]) => void;
   removeItem: (productId: string) => void;
+  removeItems: (productIds: string[]) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
 }
@@ -104,20 +106,57 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const addItems = useCallback((products: Product[]) => {
+    const valid = products.filter((p) => p.isAvailable && p.stock > 0);
+    if (valid.length === 0) return;
+    setItems((prev) => {
+      const next = [...prev];
+      for (const product of valid) {
+        const idx = next.findIndex((i) => i.productId === product.id);
+        const maxQty = Math.max(1, product.stock || 99);
+        if (idx >= 0) {
+          const existing = next[idx];
+          next[idx] = {
+            ...existing,
+            price: product.price,
+            stock: product.stock,
+            quantity: Math.min(maxQty, existing.quantity + 1),
+          };
+        } else {
+          next.push({
+            productId: product.id,
+            storeId: product.storeId,
+            storeName: product.storeName,
+            name: product.name,
+            price: product.price,
+            quantity: 1,
+            stock: product.stock,
+            imageUrl: product.imageUrl,
+            category: product.category,
+          });
+        }
+      }
+      return next;
+    });
+  }, []);
+
   const removeItem = useCallback((productId: string) => {
     setItems((prev) => prev.filter((i) => i.productId !== productId));
   }, []);
 
+  const removeItems = useCallback((productIds: string[]) => {
+    const idSet = new Set(productIds);
+    setItems((prev) => prev.filter((i) => !idSet.has(i.productId)));
+  }, []);
+
+  // Clamp at minimum 1 so quantity decrement never silently deletes without confirmation
   const updateQuantity = useCallback((productId: string, quantity: number) => {
-    if (quantity <= 0) {
-      setItems((prev) => prev.filter((i) => i.productId !== productId));
-      return;
-    }
+    const safeQty = Math.max(1, Math.round(quantity));
     setItems((prev) =>
       prev.map((item) => {
         if (item.productId !== productId) return item;
         const maxQty = Math.max(1, item.stock || 99);
-        return { ...item, quantity: Math.min(maxQty, Math.round(quantity)) };
+        return { ...item, quantity: Math.min(maxQty, safeQty) };
       })
     );
   }, []);
@@ -167,7 +206,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         closeDrawer,
         toggleDrawer,
         addItem,
+        addItems,
         removeItem,
+        removeItems,
         updateQuantity,
         clearCart,
       }}

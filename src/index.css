@@ -159,9 +159,29 @@
   animation: vara-glitter-pulse 6s ease-in-out infinite;
 }
 
+@keyframes vara-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-vara-pop {
+  animation: vara-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-vara-fade,
   .animate-vara-drawer,
+  .animate-vara-pop,
   .vara-glitter-sweep,
   .vara-glitter-pulse {
     animation: none;

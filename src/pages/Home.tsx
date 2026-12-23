@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin, Search, ShieldCheck, Sparkles, Store as StoreIcon } from 'lucide-react';
+import { ArrowRight, CheckSquare, MapPin, Search, ShieldCheck, ShoppingBag, Sparkles, Store as StoreIcon } from 'lucide-react';
 import { HolidayEffects } from '../components/HolidayEffects';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
@@ -71,7 +71,7 @@ export function Home({
   holidayTheme = null,
 }: HomeProps) {
   const { user, profile, isUserAdmin } = useAuth();
-  const { addItem, openDrawer } = useCart();
+  const { addItem, addItems, openDrawer } = useCart();
   const { showToast } = useToast();
 
   const [stores, setStores] = useState<Store[]>([]);
@@ -82,6 +82,8 @@ export function Home({
   const [seeding, setSeeding] = useState(false);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('All');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (firebaseConfigMissing) {
@@ -151,6 +153,29 @@ export function Home({
   const handleQuickAdd = (product: Product) => {
     addItem(product, 1);
     showToast(`Added ${product.name} to cart.`, 'success');
+  };
+
+  const handleToggleProductSelect = (product: Product) => {
+    if (!product.isAvailable || product.stock <= 0) return;
+    setMultiSelectMode(true);
+    setSelectedProductIds((prev) =>
+      prev.includes(product.id) ? prev.filter((id) => id !== product.id) : [...prev, product.id]
+    );
+  };
+
+  const handleAddSelectedToCart = () => {
+    const picked = products.filter(
+      (p) => selectedProductIds.includes(p.id) && p.isAvailable && p.stock > 0
+    );
+    if (picked.length === 0) return;
+    addItems(picked);
+    showToast(
+      `Added ${picked.length} ${picked.length === 1 ? 'item' : 'items'} to cart.`,
+      'success'
+    );
+    setSelectedProductIds([]);
+    setMultiSelectMode(false);
+    openDrawer();
   };
 
   const handleModalAdd = (product: Product, quantity: number) => {
@@ -494,7 +519,7 @@ export function Home({
 
       {/* Featured Products & Services Grid */}
       <section id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 pt-12">
-        <div className="flex items-end justify-between gap-4 mb-5">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
           <div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-[#0D0D0D] tracking-tight">
               Featured Products & Services
@@ -503,6 +528,26 @@ export function Home({
               Mix items from multiple sellers in one seamless Naira checkout.
             </p>
           </div>
+          {filteredProducts.some((p) => p.isAvailable && p.stock > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setMultiSelectMode((prev) => {
+                  if (prev) setSelectedProductIds([]);
+                  return !prev;
+                });
+              }}
+              aria-pressed={multiSelectMode}
+              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-lg border-[1.5px] transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
+                multiSelectMode
+                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                  : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/30 hover:border-[#0D0D0D]'
+              }`}
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>{multiSelectMode ? 'Done selecting' : 'Select multiple'}</span>
+            </button>
+          )}
         </div>
 
         {loading ? (
@@ -556,6 +601,9 @@ export function Home({
                 product={product}
                 onSelect={setSelectedProduct}
                 onQuickAdd={handleQuickAdd}
+                selectionMode={multiSelectMode}
+                isSelected={selectedProductIds.includes(product.id)}
+                onToggleSelect={handleToggleProductSelect}
               />
             ))}
           </div>
@@ -563,6 +611,42 @@ export function Home({
       </section>
 
       <VaraView onFilterListings={handleFilterFromPin} />
+
+      {/* Floating Bulk Add-to-Cart Bar (above mobile bottom nav) */}
+      {selectedProductIds.length > 0 && (
+        <div
+          role="region"
+          aria-label="Bulk add selected items"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md bg-[#0D0D0D] text-white border-[1.5px] border-emerald-500 shadow-lg shadow-emerald-500/20 rounded-xl px-4 py-3 flex items-center justify-between gap-3 animate-vara-fade"
+        >
+          <span className="text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap">
+            {selectedProductIds.length} selected
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedProductIds([]);
+                setMultiSelectMode(false);
+              }}
+              className="px-2.5 py-1.5 text-xs font-bold text-[#D4D4D4] hover:text-white active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={handleAddSelectedToCart}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-white bg-emerald-600 border border-emerald-400 rounded-lg hover:bg-emerald-500 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>
+                Add {selectedProductIds.length}{' '}
+                {selectedProductIds.length === 1 ? 'item' : 'items'} to cart
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <ProductModal
         product={selectedProduct}

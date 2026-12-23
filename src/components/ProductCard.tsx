@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import type { Product } from '../types';
 import { formatNaira } from '../utils/format';
 import { SafeImage } from './SafeImage';
@@ -7,35 +7,99 @@ interface ProductCardProps {
   product: Product;
   onSelect: (product: Product) => void;
   onQuickAdd: (product: Product) => void;
+  selectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (product: Product) => void;
 }
 
-export function ProductCard({ product, onSelect, onQuickAdd }: ProductCardProps) {
+export function ProductCard({
+  product,
+  onSelect,
+  onQuickAdd,
+  selectionMode = false,
+  isSelected = false,
+  onToggleSelect,
+}: ProductCardProps) {
   const outOfStock = !product.isAvailable || product.stock <= 0;
 
+  const handlePrimaryAction = () => {
+    if (selectionMode && !outOfStock && onToggleSelect) {
+      onToggleSelect(product);
+      return;
+    }
+    onSelect(product);
+  };
+
   return (
-    <article className="vara-card group flex flex-col rounded-xl overflow-hidden">
-      <button
-        type="button"
-        onClick={() => onSelect(product)}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-[#EAE6DC] border-b-[1.5px] border-[#0D0D0D] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
-        aria-label={`View details for ${product.name}`}
-      >
-        <SafeImage
-          src={product.imageUrl}
-          alt={product.name}
-          fallbackLabel={product.name}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-        />
+    <article
+      className={`group flex flex-col rounded-xl overflow-hidden transition-all duration-150 ease-out active:scale-[0.98] ${
+        isSelected
+          ? 'border-[1.5px] border-emerald-500 ring-2 ring-emerald-500 bg-emerald-500/10 scale-[1.01] shadow-md shadow-emerald-500/15'
+          : 'bg-white border-[1.5px] border-[#0D0D0D]/25 hover:border-[#0D0D0D] shadow-none'
+      }`}
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EAE6DC] border-b-[1.5px] border-[#0D0D0D]/15">
+        <button
+          type="button"
+          onClick={handlePrimaryAction}
+          className="w-full h-full block text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0D0D0D]"
+          aria-label={
+            selectionMode && !outOfStock
+              ? `${isSelected ? 'Deselect' : 'Select'} ${product.name}`
+              : `View details for ${product.name}`
+          }
+          aria-pressed={selectionMode ? isSelected : undefined}
+        >
+          <SafeImage
+            src={product.imageUrl}
+            alt={product.name}
+            fallbackLabel={product.name}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          />
+          {isSelected && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-emerald-500/10 pointer-events-none"
+            />
+          )}
+        </button>
+
+        {/* Tactile selection checkbox badge */}
+        {!outOfStock && onToggleSelect && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleSelect(product);
+            }}
+            aria-label={`${isSelected ? 'Deselect' : 'Select'} ${product.name} for bulk add`}
+            aria-pressed={isSelected}
+            className={`absolute top-2.5 left-2.5 w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-150 ease-out active:scale-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              isSelected
+                ? 'bg-emerald-500 text-white border-[1.5px] border-emerald-700 shadow-sm animate-vara-pop'
+                : selectionMode
+                ? 'bg-white/95 text-transparent border-[1.5px] border-[#0D0D0D]/55 hover:border-emerald-500'
+                : 'bg-white/90 text-transparent border-[1.5px] border-[#0D0D0D]/30 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:border-emerald-500'
+            }`}
+          >
+            <Check className="w-4 h-4 stroke-[3]" />
+          </button>
+        )}
+
         {outOfStock && (
-          <div className="absolute inset-0 bg-[#F7F5F0]/80 flex items-center justify-center">
+          <div className="absolute inset-0 bg-[#F7F5F0]/80 flex items-center justify-center pointer-events-none">
             <span className="px-3 py-1 text-xs font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-md">
               Out of stock
             </span>
           </div>
         )}
-      </button>
+      </div>
 
-      <div className="p-4 flex flex-col flex-1 bg-white">
+      <div
+        className={`p-4 flex flex-col flex-1 transition-colors duration-150 ${
+          isSelected ? 'bg-emerald-500/5' : 'bg-white'
+        }`}
+      >
         <div className="flex items-center gap-1.5 text-xs font-medium text-[#525252] min-w-0">
           <span className="truncate">{product.storeName}</span>
           <span aria-hidden="true">·</span>
@@ -46,7 +110,7 @@ export function ProductCard({ product, onSelect, onQuickAdd }: ProductCardProps)
 
         <button
           type="button"
-          onClick={() => onSelect(product)}
+          onClick={handlePrimaryAction}
           className="mt-1.5 text-left text-[15px] font-bold text-[#0D0D0D] leading-snug line-clamp-2 hover:underline decoration-2 underline-offset-2 cursor-pointer"
         >
           {product.name}
@@ -62,19 +126,44 @@ export function ProductCard({ product, onSelect, onQuickAdd }: ProductCardProps)
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={outOfStock}
-            onClick={(e) => {
-              e.stopPropagation();
-              onQuickAdd(product);
-            }}
-            className="vara-btn-ink inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg disabled:bg-[#E5E2DA] disabled:border-[#A3A3A3] disabled:text-[#737373] disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
-            aria-label={`Add ${product.name} to cart`}
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Add</span>
-          </button>
+          {selectionMode ? (
+            <button
+              type="button"
+              disabled={outOfStock}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSelect?.(product);
+              }}
+              className={`inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg border-[1.5px] transition-all duration-150 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                isSelected
+                  ? 'bg-emerald-600 text-white border-emerald-700'
+                  : 'bg-white text-[#0D0D0D] border-[#0D0D0D]/40 hover:border-emerald-500'
+              }`}
+            >
+              {isSelected ? (
+                <>
+                  <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                  <span>Selected</span>
+                </>
+              ) : (
+                <span>Select</span>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={outOfStock}
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickAdd(product);
+              }}
+              className="vara-btn-ink inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg disabled:bg-[#E5E2DA] disabled:border-[#A3A3A3] disabled:text-[#737373] disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
+              aria-label={`Add ${product.name} to cart`}
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Add</span>
+            </button>
+          )}
         </div>
       </div>
     </article>
