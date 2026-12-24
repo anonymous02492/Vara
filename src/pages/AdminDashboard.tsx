@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Database,
   Layers,
   Package,
   RefreshCw,
@@ -30,6 +31,7 @@ import {
   listAllUsersAdmin,
   listProducts,
   normalizeRole,
+  seedSampleMarketplace,
   subscribeAllOrdersAdmin,
   subscribeAllProductsAdmin,
   subscribeAllStoresAdmin,
@@ -61,7 +63,7 @@ type PendingAdminAction =
   | null;
 
 export function AdminDashboard() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, profile: currentProfile } = useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<Tab>('stores');
@@ -77,6 +79,7 @@ export function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [seeding, setSeeding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAdminAction>(null);
   const [actionInFlight, setActionInFlight] = useState(false);
@@ -188,6 +191,29 @@ export function AdminDashboard() {
       showToast(msg, 'error');
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleSeedMarketplace = async () => {
+    if (!currentUser) {
+      showToast('Sign in as an admin to seed products.', 'error');
+      return;
+    }
+    setSeeding(true);
+    try {
+      const result = await seedSampleMarketplace({
+        uid: currentUser.uid,
+        name: currentProfile?.name || currentUser.displayName || 'Vara Admin',
+        email: currentUser.email || '',
+      });
+      showToast(
+        `Seeded ${result.stores} sellers, ${result.products} example listings (tagged SEED), and ${result.orders} sample orders.`,
+        'success'
+      );
+    } catch (error) {
+      showToast(getFriendlyErrorMessage(error, 'Failed to seed sample products.'), 'error');
+    } finally {
+      setSeeding(false);
     }
   };
 
@@ -537,6 +563,28 @@ export function AdminDashboard() {
 
             <button
               type="button"
+              onClick={() => void handleSeedMarketplace()}
+              disabled={seeding || actionInFlight}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-extrabold text-[#0A0A0A] bg-[#C8FF00] border-[1.5px] border-[#C8FF00] rounded-lg hover:bg-[#B9EE00] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              <Database className="w-4 h-4" />
+              <span>{seeding ? 'Seeding...' : 'Seed Products'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setPendingAction({ type: 'delete-all-seeds', count: seedProductsCount })
+              }
+              disabled={seedProductsCount === 0 || seeding || actionInFlight}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-extrabold text-red-400 bg-transparent border-[1.5px] border-red-500 rounded-lg hover:bg-red-600 hover:text-white disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-red-400 disabled:cursor-not-allowed transition-colors cursor-pointer tabular-nums"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete all seeds ({seedProductsCount})</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => void handleManualSync()}
               disabled={syncing}
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold text-[#0A0A0A] bg-[#F7F5F0] border-[1.5px] border-[#F7F5F0] rounded-lg hover:bg-[#C8FF00] hover:border-[#C8FF00] disabled:opacity-60 transition-colors cursor-pointer"
@@ -873,21 +921,28 @@ export function AdminDashboard() {
                   {seedProductsCount} seeded {seedProductsCount === 1 ? 'example' : 'examples'}
                 </span>
               </div>
-              <button
-                type="button"
-                disabled={seedProductsCount === 0 || actionInFlight}
-                onClick={() =>
-                  setPendingAction({ type: 'delete-all-seeds', count: seedProductsCount })
-                }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold rounded-lg border transition-colors tabular-nums cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed bg-red-600/20 text-red-200 border-red-500/50 hover:bg-red-600 hover:text-white hover:border-red-600"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>
-                  {seedProductsCount === 0
-                    ? 'No seed products'
-                    : `Delete all seeds (${seedProductsCount})`}
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSeedMarketplace()}
+                  disabled={seeding || actionInFlight}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-[#0A0A0A] bg-[#C8FF00] border-[1.5px] border-[#C8FF00] rounded-lg hover:bg-[#B9EE00] disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  <span>{seeding ? 'Seeding...' : 'Seed Products'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={seedProductsCount === 0 || seeding || actionInFlight}
+                  onClick={() =>
+                    setPendingAction({ type: 'delete-all-seeds', count: seedProductsCount })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold rounded-lg border-[1.5px] border-red-500 text-red-400 bg-transparent hover:bg-red-600 hover:text-white disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-red-400 disabled:cursor-not-allowed transition-colors tabular-nums cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete all seeds ({seedProductsCount})</span>
+                </button>
+              </div>
             </div>
             {displayedProducts.length === 0 ? (
               <div className="p-14 text-center">

@@ -195,15 +195,26 @@ export function DevToolsBar({ onDataSeeded }: DevToolsBarProps) {
     <>
       <div className="fixed bottom-20 md:bottom-5 right-4 z-40 max-w-[calc(100vw-2rem)]">
         {!expanded ? (
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-[#F7F5F0] bg-[#0A0A0A] border-[1.5px] border-[#0A0A0A] rounded-lg shadow-[3px_3px_0px_#C8FF00] hover:bg-[#1F1F1F] transition-colors cursor-pointer"
-          >
-            <Wrench className="w-3.5 h-3.5 text-[#C8FF00]" />
-            <span>Admin Tools</span>
-            <ChevronUp className="w-3.5 h-3.5 text-[#A3A3A3]" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={seedCount === 0 || seeding || deletingSeeds}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-extrabold text-red-400 bg-[#0A0A0A] border-[1.5px] border-red-500 rounded-lg shadow-[3px_3px_0px_rgba(239,68,68,0.45)] hover:bg-red-600 hover:text-white disabled:opacity-55 disabled:hover:bg-[#0A0A0A] disabled:hover:text-red-400 disabled:cursor-not-allowed transition-colors cursor-pointer tabular-nums"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete all seeds ({seedCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-[#F7F5F0] bg-[#0A0A0A] border-[1.5px] border-[#0A0A0A] rounded-lg shadow-[3px_3px_0px_#C8FF00] hover:bg-[#1F1F1F] transition-colors cursor-pointer"
+            >
+              <Wrench className="w-3.5 h-3.5 text-[#C8FF00]" />
+              <span>Admin Tools</span>
+              <ChevronUp className="w-3.5 h-3.5 text-[#A3A3A3]" />
+            </button>
+          </div>
         ) : (
           <div className="w-80 bg-[#0A0A0A] text-[#F7F5F0] border-[1.5px] border-[#0A0A0A] shadow-[5px_5px_0px_#C8FF00] rounded-xl p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
@@ -232,19 +243,17 @@ export function DevToolsBar({ onDataSeeded }: DevToolsBarProps) {
               className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-extrabold text-[#0A0A0A] bg-[#C8FF00] hover:bg-[#B9EE00] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
             >
               <Database className="w-3.5 h-3.5" />
-              <span>{seeding ? 'Seeding Firestore...' : 'Seed Sample Sellers & Listings'}</span>
+              <span>{seeding ? 'Seeding Firestore...' : 'Seed Products'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setConfirmOpen(true)}
               disabled={seedCount === 0 || seeding || deletingSeeds}
-              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-extrabold rounded-lg border transition-colors tabular-nums disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer bg-red-600/20 text-red-200 border-red-500/50 hover:bg-red-600 hover:text-white hover:border-red-600"
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-extrabold rounded-lg border-[1.5px] border-red-500 text-red-400 bg-transparent hover:bg-red-600 hover:text-white disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-red-400 disabled:cursor-not-allowed transition-colors tabular-nums cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>
-                {seedCount === 0 ? 'No seed products' : `Delete all seeds (${seedCount})`}
-              </span>
+              <span>Delete all seeds ({seedCount})</span>
             </button>
 
             <Link
