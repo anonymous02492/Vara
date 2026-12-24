@@ -12,6 +12,7 @@ import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { TermsGate } from './components/TermsGate';
 import { ToastContainer } from './components/Toast';
+import { AdminSeedProvider } from './context/AdminSeedContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { LocationProvider } from './context/LocationContext';
@@ -358,9 +359,11 @@ export default function App() {
         <ToastProvider>
           <LocationProvider>
             <AuthProvider>
-              <CartProvider>
-                <MarketplaceShell />
-              </CartProvider>
+              <AdminSeedProvider>
+                <CartProvider>
+                  <MarketplaceShell />
+                </CartProvider>
+              </AdminSeedProvider>
             </AuthProvider>
           </LocationProvider>
         </ToastProvider>

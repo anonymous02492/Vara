@@ -110,7 +110,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'slug', 'category', 'description',
           'location', 'isApproved', 'isVerified', 'status', 'isOpen',
-          'logoUrl', 'bannerUrl', 'createdAt'
+          'logoUrl', 'bannerUrl', 'isSeed', 'tag', 'createdAt'
         ])
         && isValidId(data.id)
         && isValidId(data.ownerId)
@@ -125,6 +125,8 @@ service cloud.firestore {
         && data.isOpen is bool
         && data.logoUrl is string && data.logoUrl.size() <= 500
         && data.bannerUrl is string && data.bannerUrl.size() <= 500
+        && (!('isSeed' in data) || data.isSeed is bool)
+        && (!('tag' in data) || (data.tag is string && data.tag.size() <= 24))
         && data.createdAt is timestamp;
     }
 
@@ -271,7 +273,11 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && (
           isAdmin() ||
-          (incoming().ownerId == request.auth.uid && incoming().isApproved == false)
+          (
+            incoming().ownerId == request.auth.uid &&
+            incoming().isApproved == false &&
+            (!('isSeed' in incoming()) || incoming().isSeed == false)
+          )
         );
 
       allow update: if isValidId(storeId)

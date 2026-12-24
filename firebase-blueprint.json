@@ -48,6 +48,8 @@
         "isOpen": { "type": "boolean" },
         "logoUrl": { "type": "string", "maxLength": 500 },
         "bannerUrl": { "type": "string", "maxLength": 500 },
+        "isSeed": { "type": "boolean" },
+        "tag": { "type": "string", "maxLength": 24 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ownerId", "name", "slug", "category", "description", "location", "isApproved", "isOpen", "logoUrl", "bannerUrl", "createdAt"]

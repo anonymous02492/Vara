@@ -455,6 +455,7 @@ export async function createStore(input: {
     isOpen: true,
     logoUrl: input.logoUrl.slice(0, 500),
     bannerUrl: input.bannerUrl.slice(0, 500),
+    isSeed: false,
     createdAt: serverTimestamp(),
   };
 
@@ -744,6 +745,8 @@ export async function seedSampleMarketplace(currentUser: {
         ...store,
         status: 'approved',
         isVerified: true,
+        isSeed: true,
+        tag: 'seed',
         ownerId: currentUser.uid || store.ownerId,
         createdAt: serverTimestamp(),
       });
@@ -777,17 +780,37 @@ export async function seedSampleMarketplace(currentUser: {
   }
 }
 
+export function isTaggedSeed(docData: { isSeed?: unknown; tag?: unknown } | null | undefined): boolean {
+  if (!docData) return false;
+  return docData.isSeed === true || docData.tag === 'seed';
+}
+
+async function deleteRefsInBatches(refs: Array<Parameters<ReturnType<typeof writeBatch>['delete']>[0]>): Promise<number> {
+  if (refs.length === 0) return 0;
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < refs.length; i += CHUNK_SIZE) {
+    const chunk = refs.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const ref of chunk) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+  }
+  return refs.length;
+}
+
 export function subscribeSeedProductCount(
   onCount: (count: number) => void,
   onError: (err: unknown) => void
 ): Unsubscribe {
   assertDb();
   const path = 'products';
-  const q = query(collection(db, path), where('isSeed', '==', true), limit(500));
+  const q = query(collection(db, path), limit(500));
   return onSnapshot(
     q,
     (snap) => {
-      onCount(snap.size);
+      const count = snap.docs.filter((d) => isTaggedSeed(d.data() as { isSeed?: unknown; tag?: unknown })).length;
+      onCount(count);
     },
     (error) => {
       try {
@@ -803,24 +826,52 @@ export async function deleteAllSeedProducts(): Promise<number> {
   assertDb();
   const path = 'products';
   try {
-    const q = query(collection(db, path), where('isSeed', '==', true));
-    const snap = await getDocs(q);
-    if (snap.empty) return 0;
-
-    // Chunk deletes into batches of 450 (strictly under Firestore's 500-write limit)
-    const docs = snap.docs;
-    const CHUNK_SIZE = 450;
-    for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
-      const chunk = docs.slice(i, i + CHUNK_SIZE);
-      const batch = writeBatch(db);
-      for (const d of chunk) {
-        batch.delete(d.ref);
-      }
-      await batch.commit();
-    }
-
-    return docs.length;
+    const snap = await getDocs(query(collection(db, path), limit(1000)));
+    const refs = snap.docs
+      .filter((d) => isTaggedSeed(d.data() as { isSeed?: unknown; tag?: unknown }))
+      .map((d) => d.ref);
+    return deleteRefsInBatches(refs);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteAllTaggedSeeds(): Promise<{ products: number; stores: number }> {
+  assertDb();
+  try {
+    const [prodSnap, storeSnap] = await Promise.all([
+      getDocs(query(collection(db, 'products'), limit(1000))),
+      getDocs(query(collection(db, 'stores'), limit(1000))),
+    ]);
+
+    const prodRefs = prodSnap.docs
+      .filter((d) => isTaggedSeed(d.data() as { isSeed?: unknown; tag?: unknown }))
+      .map((d) => d.ref);
+    const storeRefs = storeSnap.docs
+      .filter((d) => isTaggedSeed(d.data() as { isSeed?: unknown; tag?: unknown }))
+      .map((d) => d.ref);
+
+    await deleteRefsInBatches([...prodRefs, ...storeRefs]);
+    return { products: prodRefs.length, stores: storeRefs.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'tagged_seeds');
+  }
+}
+
+export async function deleteAllStoresAndProducts(): Promise<{ products: number; stores: number }> {
+  assertDb();
+  try {
+    const [prodSnap, storeSnap] = await Promise.all([
+      getDocs(query(collection(db, 'products'), limit(1000))),
+      getDocs(query(collection(db, 'stores'), limit(1000))),
+    ]);
+
+    const prodRefs = prodSnap.docs.map((d) => d.ref);
+    const storeRefs = storeSnap.docs.map((d) => d.ref);
+
+    await deleteRefsInBatches([...prodRefs, ...storeRefs]);
+    return { products: prodRefs.length, stores: storeRefs.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'all_stores_and_products');
   }
 }

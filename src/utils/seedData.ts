@@ -15,6 +15,8 @@ export const SEED_STORES: Omit<Store, 'createdAt'>[] = [
     isOpen: true,
     logoUrl: VARA_IMAGES.techAudio,
     bannerUrl: VARA_IMAGES.gadgetsBanner,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'store-cosmetics',
@@ -29,6 +31,8 @@ export const SEED_STORES: Omit<Store, 'createdAt'>[] = [
     isOpen: true,
     logoUrl: VARA_IMAGES.skincareKit,
     bannerUrl: VARA_IMAGES.cosmeticsBanner,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'store-services',
@@ -43,6 +47,8 @@ export const SEED_STORES: Omit<Store, 'createdAt'>[] = [
     isOpen: true,
     logoUrl: VARA_IMAGES.servicesBanner,
     bannerUrl: VARA_IMAGES.servicesBanner,
+    isSeed: true,
+    tag: 'seed',
   },
 ];
 

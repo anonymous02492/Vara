@@ -96,7 +96,7 @@ export function ProductCard({
           </button>
         )}
 
-        {showSeedBadge && product.isSeed === true && (
+        {showSeedBadge && (product.isSeed === true || product.tag === 'seed') && (
           <span
             className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[10px] font-extrabold tracking-wide uppercase bg-[#0D0D0D]/85 text-[#C8FF00] border border-[#C8FF00]/60 rounded pointer-events-none"
             title="Seeded example product"

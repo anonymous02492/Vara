@@ -18,20 +18,20 @@ import {
   XCircle,
 } from 'lucide-react';
 import { SafeImage } from '../components/SafeImage';
+import { useAdminSeed } from '../context/AdminSeedContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ADMIN_EMAIL, getFriendlyErrorMessage } from '../firebase';
 import {
-  deleteAllSeedProducts,
   deleteProduct,
   deleteStoreAdmin,
   getEffectiveStoreStatus,
+  isTaggedSeed,
   listAllOrdersAdmin,
   listAllStoresAdmin,
   listAllUsersAdmin,
   listProducts,
   normalizeRole,
-  seedSampleMarketplace,
   subscribeAllOrdersAdmin,
   subscribeAllProductsAdmin,
   subscribeAllStoresAdmin,
@@ -57,13 +57,22 @@ type RoleFilter = 'all' | UserRole;
 
 type PendingAdminAction =
   | { type: 'delete-product'; product: Product }
-  | { type: 'delete-all-seeds'; count: number }
   | { type: 'delete-store'; store: Store }
   | { type: 'change-role'; user: UserProfile; nextRole: UserRole }
   | null;
 
 export function AdminDashboard() {
-  const { user: currentUser, profile: currentProfile } = useAuth();
+  const { user: currentUser } = useAuth();
+  const {
+    taggedSeedTotal,
+    totalProductCount,
+    totalStoreCount,
+    totalCatalogCount,
+    seeding,
+    deleting,
+    seedMarketplace,
+    openCleanupModal,
+  } = useAdminSeed();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<Tab>('stores');
@@ -79,7 +88,6 @@ export function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [seeding, setSeeding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAdminAction>(null);
   const [actionInFlight, setActionInFlight] = useState(false);
@@ -194,29 +202,6 @@ export function AdminDashboard() {
     }
   };
 
-  const handleSeedMarketplace = async () => {
-    if (!currentUser) {
-      showToast('Sign in as an admin to seed products.', 'error');
-      return;
-    }
-    setSeeding(true);
-    try {
-      const result = await seedSampleMarketplace({
-        uid: currentUser.uid,
-        name: currentProfile?.name || currentUser.displayName || 'Vara Admin',
-        email: currentUser.email || '',
-      });
-      showToast(
-        `Seeded ${result.stores} sellers, ${result.products} example listings (tagged SEED), and ${result.orders} sample orders.`,
-        'success'
-      );
-    } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Failed to seed sample products.'), 'error');
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   const stats = useMemo(() => {
     const pendingApprovals = stores.filter((s) => getEffectiveStoreStatus(s) === 'pending').length;
     const activeListings = products.filter((p) => p.isAvailable && p.stock > 0).length;
@@ -253,7 +238,7 @@ export function AdminDashboard() {
   }, [stores, pendingOnly]);
 
   const seedProductsCount = useMemo(
-    () => products.filter((p) => p.isSeed === true).length,
+    () => products.filter((p) => isTaggedSeed(p)).length,
     [products]
   );
 
@@ -265,7 +250,7 @@ export function AdminDashboard() {
         (p.name || '').toLowerCase().includes(q) ||
         (p.storeName || '').toLowerCase().includes(q) ||
         (p.category || '').toLowerCase().includes(q) ||
-        (p.isSeed === true && (q === 'seed' || q === 'example' || 'seed example'.includes(q)))
+        (isTaggedSeed(p) && (q === 'seed' || q === 'example' || 'seed example'.includes(q)))
     );
   }, [products, productSearch]);
 
@@ -368,14 +353,6 @@ export function AdminDashboard() {
       if (pendingAction.type === 'delete-product') {
         await deleteProduct(pendingAction.product.id);
         showToast(`Deleted "${pendingAction.product.name}" from marketplace.`, 'success');
-      } else if (pendingAction.type === 'delete-all-seeds') {
-        const deleted = await deleteAllSeedProducts();
-        showToast(
-          deleted === 0
-            ? 'No seeded products found to delete.'
-            : `Deleted ${deleted} seeded example ${deleted === 1 ? 'product' : 'products'}. Real vendor listings were kept intact.`,
-          'success'
-        );
       } else if (pendingAction.type === 'delete-store') {
         await deleteStoreAdmin(pendingAction.store.id);
         showToast(`Deleted seller "${pendingAction.store.name}".`, 'success');
@@ -431,14 +408,6 @@ export function AdminDashboard() {
                         Do you want to delete{' '}
                         <strong className="text-[#0D0D0D]">{pendingAction.product.name}</strong>{' '}
                         from the live marketplace? This removes it immediately on all devices.
-                      </>
-                    ) : pendingAction.type === 'delete-all-seeds' ? (
-                      <>
-                        This will permanently delete all{' '}
-                        <strong className="text-[#0D0D0D] tabular-nums">
-                          {pendingAction.count}
-                        </strong>{' '}
-                        seeded example products. Real vendor products will not be affected.
                       </>
                     ) : pendingAction.type === 'delete-store' ? (
                       <>
@@ -509,14 +478,10 @@ export function AdminDashboard() {
                   }`}
                 >
                   {actionInFlight
-                    ? pendingAction.type === 'delete-all-seeds'
-                      ? 'Deleting...'
-                      : 'Working...'
+                    ? 'Working...'
                     : pendingAction.type === 'change-role'
                       ? 'Yes, update role'
-                      : pendingAction.type === 'delete-all-seeds'
-                        ? 'Yes, delete seeds'
-                        : 'Yes, delete'}
+                      : 'Yes, delete'}
                 </button>
               </div>
             </div>
@@ -543,8 +508,8 @@ export function AdminDashboard() {
             </p>
           </div>
 
-          {/* Quick Actions Bar */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* Quick Actions Bar (always clickable above any holiday canvas) */}
+          <div className="relative z-10 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => {
@@ -563,8 +528,8 @@ export function AdminDashboard() {
 
             <button
               type="button"
-              onClick={() => void handleSeedMarketplace()}
-              disabled={seeding || actionInFlight}
+              onClick={() => void seedMarketplace()}
+              disabled={seeding || deleting || actionInFlight}
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-extrabold text-[#0A0A0A] bg-[#C8FF00] border-[1.5px] border-[#C8FF00] rounded-lg hover:bg-[#B9EE00] disabled:opacity-60 transition-colors cursor-pointer"
             >
               <Database className="w-4 h-4" />
@@ -573,14 +538,24 @@ export function AdminDashboard() {
 
             <button
               type="button"
-              onClick={() =>
-                setPendingAction({ type: 'delete-all-seeds', count: seedProductsCount })
-              }
-              disabled={seedProductsCount === 0 || seeding || actionInFlight}
+              onClick={() => openCleanupModal(taggedSeedTotal > 0 ? 'tagged' : 'all')}
+              disabled={(taggedSeedTotal === 0 && totalCatalogCount === 0) || seeding || deleting}
               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-extrabold text-red-400 bg-transparent border-[1.5px] border-red-500 rounded-lg hover:bg-red-600 hover:text-white disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-red-400 disabled:cursor-not-allowed transition-colors cursor-pointer tabular-nums"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Delete all seeds ({seedProductsCount})</span>
+              <span>Delete all seeds ({taggedSeedTotal})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openCleanupModal('all')}
+              disabled={totalCatalogCount === 0 || seeding || deleting}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-bold text-red-300 bg-red-950/40 border border-red-400/50 rounded-lg hover:bg-red-600 hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer tabular-nums"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>
+                Clear ALL ({totalProductCount}P, {totalStoreCount}S)
+              </span>
             </button>
 
             <button
@@ -921,11 +896,11 @@ export function AdminDashboard() {
                   {seedProductsCount} seeded {seedProductsCount === 1 ? 'example' : 'examples'}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="relative z-10 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void handleSeedMarketplace()}
-                  disabled={seeding || actionInFlight}
+                  onClick={() => void seedMarketplace()}
+                  disabled={seeding || deleting || actionInFlight}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-[#0A0A0A] bg-[#C8FF00] border-[1.5px] border-[#C8FF00] rounded-lg hover:bg-[#B9EE00] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   <Database className="w-3.5 h-3.5" />
@@ -933,14 +908,23 @@ export function AdminDashboard() {
                 </button>
                 <button
                   type="button"
-                  disabled={seedProductsCount === 0 || seeding || actionInFlight}
-                  onClick={() =>
-                    setPendingAction({ type: 'delete-all-seeds', count: seedProductsCount })
-                  }
+                  disabled={(taggedSeedTotal === 0 && totalCatalogCount === 0) || seeding || deleting}
+                  onClick={() => openCleanupModal(taggedSeedTotal > 0 ? 'tagged' : 'all')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold rounded-lg border-[1.5px] border-red-500 text-red-400 bg-transparent hover:bg-red-600 hover:text-white disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-red-400 disabled:cursor-not-allowed transition-colors tabular-nums cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete all seeds ({seedProductsCount})</span>
+                  <span>Delete all seeds ({taggedSeedTotal})</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={totalCatalogCount === 0 || seeding || deleting}
+                  onClick={() => openCleanupModal('all')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-red-400/50 text-red-300 bg-red-950/40 hover:bg-red-600 hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors tabular-nums cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>
+                    Clear ALL ({totalProductCount}P, {totalStoreCount}S)
+                  </span>
                 </button>
               </div>
             </div>
@@ -983,7 +967,7 @@ export function AdminDashboard() {
                                   <p className="font-bold text-[#F7F5F0] truncate max-w-[220px]">
                                     {product.name}
                                   </p>
-                                  {product.isSeed === true && (
+                                  {isTaggedSeed(product) && (
                                     <span
                                       className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-amber-400/15 text-amber-300 border border-amber-400/40 rounded shrink-0"
                                       title="Seeded example product"

@@ -37,6 +37,8 @@ export interface Store {
   isOpen: boolean;
   logoUrl: string;
   bannerUrl: string;
+  isSeed?: boolean;
+  tag?: string;
   createdAt?: unknown;
 }
 
