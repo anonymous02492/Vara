@@ -9,8 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { doc, getDoc } from 'firebase/firestore';
 import { AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react';
-import { getFriendlyErrorMessage } from '../firebase';
+import { auth, db, getFriendlyErrorMessage } from '../firebase';
 import {
   deleteAllStoresAndProducts,
   deleteAllTaggedSeeds,
@@ -41,8 +42,9 @@ interface AdminSeedContextValue {
 const AdminSeedContext = createContext<AdminSeedContextValue | undefined>(undefined);
 
 export function AdminSeedProvider({ children }: { children: ReactNode }) {
-  const { user, profile, isUserAdmin } = useAuth();
+  const { user, profile, userRole, isUserAdmin } = useAuth();
   const { showToast } = useToast();
+  const canRunAdmin = isUserAdmin && userRole === 'admin';
 
   const [products, setProducts] = useState<Product[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
@@ -123,8 +125,35 @@ export function AdminSeedProvider({ children }: { children: ReactNode }) {
     };
   }, [modalOpen, deleting]);
 
+  const logRoleMismatch = useCallback(
+    async (actionLabel: string, err: unknown) => {
+      const activeUid = auth?.currentUser?.uid ?? null;
+      let firestoreRole: unknown = null;
+      if (activeUid && db) {
+        try {
+          const snap = await getDoc(doc(db, 'users', activeUid));
+          firestoreRole = snap.exists()
+            ? (snap.data() as { role?: unknown }).role ?? '(missing role field)'
+            : '(no users/{uid} doc)';
+        } catch (readErr) {
+          firestoreRole = `(read failed: ${readErr instanceof Error ? readErr.message : String(readErr)})`;
+        }
+      }
+      console.error(`[Admin Action Failed: ${actionLabel}]`, {
+        'auth.currentUser?.uid': activeUid,
+        'auth.currentUser?.email': auth?.currentUser?.email ?? null,
+        'reactState.userRole': userRole,
+        'reactState.isUserAdmin': isUserAdmin,
+        'reactState.profileRole': profile?.role ?? null,
+        'firestore users/{uid}.role': firestoreRole,
+        rawError: err,
+      });
+    },
+    [userRole, isUserAdmin, profile?.role]
+  );
+
   const seedMarketplace = useCallback(async () => {
-    if (!isUserAdmin || !user) {
+    if (!canRunAdmin || !user) {
       showToast('Sign in as a verified admin to seed products.', 'error');
       return;
     }
@@ -140,15 +169,16 @@ export function AdminSeedProvider({ children }: { children: ReactNode }) {
         'success'
       );
     } catch (error) {
+      void logRoleMismatch('Seed Products', error);
       showToast(getFriendlyErrorMessage(error, 'Failed to seed sample data.'), 'error');
     } finally {
       setSeeding(false);
     }
-  }, [isUserAdmin, user, profile, showToast]);
+  }, [canRunAdmin, user, profile, showToast, logRoleMismatch]);
 
   const openCleanupModal = useCallback(
     (preferredMode?: CleanupMode) => {
-      if (!isUserAdmin || !user) {
+      if (!canRunAdmin || !user) {
         showToast('Sign in as a verified admin to delete seed data.', 'error');
         return;
       }
@@ -161,7 +191,7 @@ export function AdminSeedProvider({ children }: { children: ReactNode }) {
       }
       setModalOpen(true);
     },
-    [isUserAdmin, user, counts.taggedSeedTotal, showToast]
+    [canRunAdmin, user, counts.taggedSeedTotal, showToast]
   );
 
   const handleConfirmDelete = async () => {
@@ -187,6 +217,7 @@ export function AdminSeedProvider({ children }: { children: ReactNode }) {
         );
       }
     } catch (error) {
+      void logRoleMismatch('Delete Seeds / Clear ALL', error);
       showToast(getFriendlyErrorMessage(error, 'Failed to delete data from Firestore.'), 'error');
     } finally {
       setDeleting(false);

@@ -35,7 +35,8 @@ service cloud.firestore {
       return isPrimaryAdmin() || (
         isEmailVerified()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role is string
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role.lower() == 'admin'
       );
     }
 
@@ -284,15 +285,20 @@ service cloud.firestore {
         && isEmailVerified()
         && isValidStore(incoming())
         && incoming().id == existing().id
-        && incoming().ownerId == existing().ownerId
-        && incoming().createdAt == existing().createdAt
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'slug', 'category', 'description', 'location',
-            'isApproved', 'isVerified', 'status', 'isOpen', 'logoUrl', 'bannerUrl'
-          ])) ||
+          (
+            isAdmin() &&
+            (incoming().createdAt == existing().createdAt || incoming().createdAt == request.time) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerId', 'name', 'slug', 'category', 'description', 'location',
+              'isApproved', 'isVerified', 'status', 'isOpen', 'logoUrl', 'bannerUrl',
+              'isSeed', 'tag', 'createdAt'
+            ])
+          ) ||
           (
             existing().ownerId == request.auth.uid &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().createdAt == existing().createdAt &&
             incoming().isApproved == existing().isApproved &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'description', 'location', 'isOpen', 'logoUrl', 'bannerUrl'
@@ -315,7 +321,10 @@ service cloud.firestore {
         && isValidProduct(incoming())
         && incoming().id == productId
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/stores/$(incoming().storeId))
+        && (
+          exists(/databases/$(database)/documents/stores/$(incoming().storeId)) ||
+          existsAfter(/databases/$(database)/documents/stores/$(incoming().storeId))
+        )
         && (
           isAdmin() ||
           (
@@ -329,10 +338,13 @@ service cloud.firestore {
         && isValidProduct(incoming())
         && incoming().id == existing().id
         && incoming().storeId == existing().storeId
-        && incoming().createdAt == existing().createdAt
         && (
-          isAdmin() ||
           (
+            isAdmin() &&
+            (incoming().createdAt == existing().createdAt || incoming().createdAt == request.time)
+          ) ||
+          (
+            incoming().createdAt == existing().createdAt &&
             (isStoreOwner(existing().storeId) || hasVendorStore(existing().storeId)) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'storeName', 'description', 'price',
@@ -377,21 +389,23 @@ service cloud.firestore {
         && isValidOrder(incoming())
         && incoming().id == orderId
         && incoming().createdAt == request.time
-        && incoming().status == 'pending'
         && (
           isAdmin() ||
-          incoming().buyerId == request.auth.uid
+          (incoming().status == 'pending' && incoming().buyerId == request.auth.uid)
         );
 
       allow update: if isValidId(orderId)
         && isEmailVerified()
         && isValidOrder(incoming())
         && incoming().id == existing().id
-        && incoming().buyerId == existing().buyerId
-        && incoming().createdAt == existing().createdAt
         && (
-          isAdmin() ||
           (
+            isAdmin() &&
+            (incoming().createdAt == existing().createdAt || incoming().createdAt == request.time)
+          ) ||
+          (
+            incoming().buyerId == existing().buyerId &&
+            incoming().createdAt == existing().createdAt &&
             existing().status != 'completed' &&
             existing().status != 'cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&

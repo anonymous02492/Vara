@@ -20,6 +20,7 @@ export enum OperationType {
 
 export interface FirestoreErrorInfo {
   error: string;
+  errorCode?: string | null;
   operationType: OperationType;
   path: string | null;
   authInfo: {
@@ -96,8 +97,13 @@ export function handleFirestoreError(
   path: string | null
 ): never {
   const currentUser = authInstance?.currentUser ?? null;
+  const rawCode =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : null;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
+    errorCode: rawCode || null,
     authInfo: {
       userId: currentUser?.uid ?? null,
       email: currentUser?.email ?? null,
@@ -122,10 +128,20 @@ export function getFriendlyErrorMessage(error: unknown, fallback = 'Something we
   const raw = error instanceof Error ? error.message : String(error);
 
   let parsedMessage = raw;
+  let parsedCode: string | null =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : null;
+  let parsedPath: string | null = null;
+  let parsedOp: string | null = null;
+
   if (raw.trim().startsWith('{')) {
     try {
       const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
       if (parsed?.error) parsedMessage = parsed.error;
+      if (parsed?.errorCode) parsedCode = parsed.errorCode;
+      if (parsed?.path) parsedPath = parsed.path;
+      if (parsed?.operationType) parsedOp = parsed.operationType;
     } catch {
       // Ignore JSON parse errors and inspect raw string
     }
@@ -133,7 +149,19 @@ export function getFriendlyErrorMessage(error: unknown, fallback = 'Something we
 
   const lower = parsedMessage.toLowerCase();
   if (lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
-    return 'Permission denied for this action. Sign in with the required account role and try again.';
+    const codeLabel = parsedCode || 'permission-denied';
+    const pathLabel = parsedPath ? ` at ${parsedOp ? `${parsedOp} ` : ''}${parsedPath}` : '';
+    console.error('[Permission Denied Diagnostic]', {
+      errorCode: codeLabel,
+      errorMessage: parsedMessage,
+      path: parsedPath,
+      operationType: parsedOp,
+      'auth.currentUser?.uid': authInstance?.currentUser?.uid ?? null,
+      'auth.currentUser?.email': authInstance?.currentUser?.email ?? null,
+      'auth.currentUser?.emailVerified': authInstance?.currentUser?.emailVerified ?? null,
+      rawError: error,
+    });
+    return `Permission denied (${codeLabel})${pathLabel}: ${parsedMessage}`;
   }
   if (lower.includes('quota exceeded')) {
     return 'Daily database quota reached. Quota resets daily at midnight Pacific.';
