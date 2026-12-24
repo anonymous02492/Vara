@@ -14,7 +14,7 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import type {
   DeliveryOption,
   Order,
@@ -776,6 +776,34 @@ export async function seedSampleMarketplace(currentUser: {
       orders: seedOrders.length,
     };
   } catch (error) {
+    const firebaseErr = error as { code?: string; message?: string };
+    const activeUid = auth?.currentUser?.uid ?? null;
+    let firestoreUserRole: unknown = null;
+    let roleReadError: string | null = null;
+
+    if (activeUid) {
+      try {
+        const userSnap = await getDoc(doc(db, 'users', activeUid));
+        firestoreUserRole = userSnap.exists()
+          ? (userSnap.data() as { role?: unknown }).role ?? '(missing role field)'
+          : '(users/{uid} document does not exist)';
+      } catch (readErr) {
+        const errObj = readErr as { code?: string; message?: string };
+        roleReadError = `${errObj?.code ?? 'unknown'}: ${errObj?.message ?? String(readErr)}`;
+      }
+    }
+
+    console.error('[Seed Products Failed]', {
+      'auth.currentUser?.uid': activeUid,
+      'auth.currentUser?.email': auth?.currentUser?.email ?? null,
+      'auth.currentUser?.emailVerified': auth?.currentUser?.emailVerified ?? null,
+      'firestore users/{uid}.role': firestoreUserRole,
+      ...(roleReadError ? { roleReadError } : {}),
+      'error.code': firebaseErr?.code ?? null,
+      'error.message': firebaseErr?.message ?? String(error),
+      rawError: error,
+    });
+
     handleFirestoreError(error, OperationType.WRITE, 'seed_batch');
   }
 }
