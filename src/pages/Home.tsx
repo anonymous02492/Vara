@@ -11,7 +11,11 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { firebaseConfigMissing, getFriendlyErrorMessage } from '../firebase';
-import { listApprovedStores, listProducts, seedSampleMarketplace } from '../services/db';
+import {
+  seedSampleMarketplace,
+  subscribeApprovedStores,
+  subscribeProducts,
+} from '../services/db';
 import type { Product, Store } from '../types';
 import type { VaraPin } from '../types/varaView';
 import type { HolidayTheme } from '../utils/holidayTheme';
@@ -71,12 +75,14 @@ export function Home({
   holidayTheme = null,
 }: HomeProps) {
   const { user, profile, isUserAdmin } = useAuth();
-  const { addItem, addItems, openDrawer } = useCart();
+  const { addItem, addItems, openDrawer, syncWithLiveProducts } = useCart();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [stores, setStores] = useState<Store[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [rawProducts, setRawProducts] = useState<Product[]>([]);
+  const [storesReady, setStoresReady] = useState(false);
+  const [productsReady, setProductsReady] = useState(false);
   const [loading, setLoading] = useState<boolean>(!firebaseConfigMissing);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -86,42 +92,86 @@ export function Home({
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
 
+  // Real-time Firestore subscriptions so Admin/vendor updates & deletions sync live across devices
   useEffect(() => {
     if (firebaseConfigMissing) {
       setLoading(false);
       return;
     }
 
-    let cancelled = false;
-    async function loadMarketplace() {
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const [approvedStores, allProducts] = await Promise.all([
-          listApprovedStores(),
-          listProducts(100),
-        ]);
-        if (!cancelled) {
-          setStores(approvedStores);
-          const approvedIds = new Set(approvedStores.map((s) => s.id));
-          setProducts(allProducts.filter((p) => approvedIds.has(p.storeId)));
-        }
-      } catch (error) {
-        if (!cancelled) {
-          const msg = getFriendlyErrorMessage(error, 'Could not load marketplace catalog.');
-          setLoadError(msg);
-          showToast(msg, 'error');
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
+    setLoading(true);
+    setLoadError(null);
+    setStoresReady(false);
+    setProductsReady(false);
 
-    void loadMarketplace();
+    let gotStores = false;
+    let gotProducts = false;
+    const finishIfReady = () => {
+      if (gotStores && gotProducts) {
+        setLoading(false);
+      }
+    };
+
+    const handleSubError = (error: unknown) => {
+      const msg = getFriendlyErrorMessage(error, 'Could not sync live marketplace catalog.');
+      setLoadError(msg);
+      setLoading(false);
+      showToast(msg, 'error');
+    };
+
+    const unsubStores = subscribeApprovedStores((approvedStores) => {
+      setStores(approvedStores);
+      setStoresReady(true);
+      gotStores = true;
+      finishIfReady();
+    }, handleSubError);
+
+    const unsubProducts = subscribeProducts(
+      (allProducts) => {
+        setRawProducts(allProducts);
+        setProductsReady(true);
+        gotProducts = true;
+        finishIfReady();
+      },
+      handleSubError,
+      100
+    );
+
     return () => {
-      cancelled = true;
+      unsubStores();
+      unsubProducts();
     };
   }, [refreshTick, retryTick, showToast]);
+
+  const products = useMemo(() => {
+    const approvedIds = new Set(stores.map((s) => s.id));
+    return rawProducts.filter((p) => approvedIds.has(p.storeId));
+  }, [rawProducts, stores]);
+
+  // Keep Cart aware of live deletions, price edits, and stock updates
+  useEffect(() => {
+    if (!storesReady || !productsReady) return;
+    syncWithLiveProducts(products);
+  }, [products, storesReady, productsReady, syncWithLiveProducts]);
+
+  // Close open product modal or prune bulk selection if a product is deleted live
+  useEffect(() => {
+    if (!productsReady) return;
+    const validIds = new Set(products.filter((p) => p.isAvailable && p.stock > 0).map((p) => p.id));
+    setSelectedProductIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+    setSelectedProduct((curr) => {
+      if (!curr) return null;
+      const live = products.find((p) => p.id === curr.id);
+      if (!live) {
+        showToast('This listing is no longer available.', 'info');
+        return null;
+      }
+      return live;
+    });
+  }, [products, productsReady, showToast]);
 
   const filteredStores = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -623,6 +673,7 @@ export function Home({
                 selectionMode={multiSelectMode}
                 isSelected={selectedProductIds.includes(product.id)}
                 onToggleSelect={handleToggleProductSelect}
+                showSeedBadge={isUserAdmin}
               />
             ))}
           </div>

@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Vara — Hardened Cloud Firestore Security Rules
-// Single-Admin Lockdown: ONLY iadebiyi92@gmail.com with email_verified == true
+// Admin Access: Primary admin (iadebiyi92@gmail.com, verified) or verified users with role == 'admin'
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -24,11 +24,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isAdmin() {
+    function isPrimaryAdmin() {
       return request.auth != null
         && request.auth.token.email != null
         && request.auth.token.email.lower() == 'iadebiyi92@gmail.com'
         && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isEmailVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
     }
 
     function isValidId(id) {
@@ -72,7 +80,7 @@ service cloud.firestore {
     // ------------------------------------------------------------------
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'username', 'name', 'email', 'role', 'storeId', 'phone', 'emailVerified', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'username', 'name', 'email', 'role', 'storeId', 'phone', 'emailVerified', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'name', 'email', 'role', 'storeId', 'phone', 'emailVerified', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && isValidUsername(data.username)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
@@ -81,7 +89,8 @@ service cloud.firestore {
         && (data.storeId == null || isValidId(data.storeId))
         && data.phone is string && data.phone.size() <= 30
         && data.emailVerified is bool
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidUsernameDoc(data) {
@@ -126,7 +135,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'storeId', 'storeName', 'name', 'description',
-          'price', 'category', 'stock', 'imageUrl', 'isAvailable', 'createdAt'
+          'price', 'category', 'stock', 'imageUrl', 'isAvailable', 'isSeed', 'tag', 'createdAt'
         ])
         && isValidId(data.id)
         && isValidId(data.storeId)
@@ -138,6 +147,8 @@ service cloud.firestore {
         && data.stock is int && data.stock >= 0 && data.stock <= 10000
         && data.imageUrl is string && data.imageUrl.size() <= 500
         && data.isAvailable is bool
+        && (!('isSeed' in data) || data.isSeed is bool)
+        && (!('tag' in data) || (data.tag is string && data.tag.size() <= 24))
         && data.createdAt is timestamp;
     }
 
@@ -205,7 +216,8 @@ service cloud.firestore {
         && incoming().storeId == null
         && incoming().email == request.auth.token.email.lower()
         && incoming().emailVerified == (request.auth.token.email_verified == true)
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
 
       allow update: if isValidId(uid)
         && isSignedIn()
@@ -215,17 +227,27 @@ service cloud.firestore {
         && incoming().username == existing().username
         && incoming().createdAt == existing().createdAt
         && (
-          (isAdmin() && incoming().role in ['buyer', 'vendor'] && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'storeId', 'emailVerified', 'name', 'phone'])) ||
+          !('updatedAt' in incoming().diff(existing()).affectedKeys()) ||
+          incoming().updatedAt == request.time
+        )
+        && (
+          (
+            isAdmin() &&
+            incoming().role in ['buyer', 'vendor', 'admin'] &&
+            !(request.auth.uid == uid && incoming().role != existing().role) &&
+            !(existing().email == 'iadebiyi92@gmail.com' && incoming().role != existing().role) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'storeId', 'emailVerified', 'name', 'phone', 'updatedAt'])
+          ) ||
           (
             request.auth.uid == uid &&
             incoming().role == existing().role &&
             incoming().storeId == existing().storeId &&
             incoming().emailVerified == (request.auth.token.email_verified == true) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'emailVerified'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'emailVerified', 'updatedAt'])
           )
         );
 
-      allow delete: if isValidId(uid) && isAdmin();
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid && existing().email != 'iadebiyi92@gmail.com';
     }
 
     // ------------------------------------------------------------------
@@ -290,8 +312,10 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/stores/$(incoming().storeId))
         && (
           isAdmin() ||
-          isStoreOwner(incoming().storeId) ||
-          hasVendorStore(incoming().storeId)
+          (
+            (isStoreOwner(incoming().storeId) || hasVendorStore(incoming().storeId)) &&
+            (!('isSeed' in incoming()) || incoming().isSeed == false)
+          )
         );
 
       allow update: if isValidId(productId)

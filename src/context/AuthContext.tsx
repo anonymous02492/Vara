@@ -23,8 +23,10 @@ import {
   getUserProfile,
   isUsernameAvailable,
   isValidUsernameFormat,
+  normalizeRole,
   normalizeUsername,
   resolveEmailByUsername,
+  subscribeUserProfile,
   syncUserEmailVerified,
 } from '../services/db';
 import type { UserProfile, UserRole } from '../types';
@@ -118,6 +120,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => unsubscribe();
   }, [loadOrCreateProfile]);
+
+  // Real-time listener on users/{uid} so role promotions/demotions sync live across all devices
+  useEffect(() => {
+    if (firebaseConfigMissing || !user?.uid) return;
+    const unsubscribe = subscribeUserProfile(
+      user.uid,
+      (liveProfile) => {
+        if (!liveProfile) return;
+        setProfile((prev) => {
+          // Keep verified flag aligned with Firebase Auth token if Auth is already verified
+          const nextVerified = user.emailVerified ? true : liveProfile.emailVerified;
+          if (
+            prev &&
+            prev.uid === liveProfile.uid &&
+            prev.role === liveProfile.role &&
+            prev.storeId === liveProfile.storeId &&
+            prev.name === liveProfile.name &&
+            prev.phone === liveProfile.phone &&
+            prev.emailVerified === nextVerified
+          ) {
+            return prev;
+          }
+          return {
+            ...liveProfile,
+            role: normalizeRole(liveProfile.role),
+            emailVerified: nextVerified,
+          };
+        });
+      },
+      (error) => {
+        console.error('Live user profile listener error:', error);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid, user?.emailVerified]);
 
   const loginWithGoogle = useCallback(async () => {
     if (!auth) throw new Error('Firebase is not configured.');
@@ -225,8 +263,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, loadOrCreateProfile]);
 
   const isEmailVerified = Boolean(user?.emailVerified && verificationTick >= 0);
-  const isUserAdmin = checkIsAdmin(user);
-  const userRole: UserRole = isUserAdmin ? 'admin' : profile?.role || 'buyer';
+  const normalizedRole: UserRole = normalizeRole(profile?.role);
+  const isUserAdmin = checkIsAdmin(user) || (normalizedRole === 'admin' && isEmailVerified);
+  const userRole: UserRole = isUserAdmin ? 'admin' : normalizedRole;
   const storeId: string | null = profile?.storeId ?? null;
 
   return (

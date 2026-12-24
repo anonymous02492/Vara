@@ -33,6 +33,8 @@ interface CartContextValue {
   removeItems: (productIds: string[]) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
+  unavailableProductIds: string[];
+  syncWithLiveProducts: (liveProducts: Product[]) => void;
 }
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
@@ -60,6 +62,7 @@ function loadInitialCart(): CartItem[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(loadInitialCart);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [availableCatalogIds, setAvailableCatalogIds] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     try {
@@ -165,6 +168,54 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems([]);
   }, []);
 
+  // Reconcile local cart against live Firestore catalog without silently deleting items
+  const syncWithLiveProducts = useCallback((liveProducts: Product[]) => {
+    const liveMap = new Map(liveProducts.map((p) => [p.id, p]));
+    const nextAvailable = new Set<string>();
+    for (const p of liveProducts) {
+      if (p.isAvailable && p.stock > 0) {
+        nextAvailable.add(p.id);
+      }
+    }
+    setAvailableCatalogIds(nextAvailable);
+    setItems((prev) => {
+      let changed = false;
+      const nextItems = prev.map((item) => {
+        const live = liveMap.get(item.productId);
+        if (!live || !live.isAvailable || live.stock <= 0) {
+          return item;
+        }
+        const clampedQty = Math.min(item.quantity, Math.max(1, live.stock));
+        if (
+          live.price !== item.price ||
+          live.stock !== item.stock ||
+          live.name !== item.name ||
+          live.imageUrl !== item.imageUrl ||
+          clampedQty !== item.quantity
+        ) {
+          changed = true;
+          return {
+            ...item,
+            name: live.name,
+            price: live.price,
+            stock: live.stock,
+            imageUrl: live.imageUrl,
+            quantity: clampedQty,
+          };
+        }
+        return item;
+      });
+      return changed ? nextItems : prev;
+    });
+  }, []);
+
+  const unavailableProductIds = useMemo(() => {
+    if (!availableCatalogIds) return [];
+    return items
+      .filter((item) => !availableCatalogIds.has(item.productId))
+      .map((item) => item.productId);
+  }, [items, availableCatalogIds]);
+
   const groupedByStore = useMemo<StoreCartGroup[]>(() => {
     const map = new Map<string, StoreCartGroup>();
     for (const item of items) {
@@ -211,6 +262,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         removeItems,
         updateQuantity,
         clearCart,
+        unavailableProductIds,
+        syncWithLiveProducts,
       }}
     >
       {children}

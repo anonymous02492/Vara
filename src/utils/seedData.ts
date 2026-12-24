@@ -60,6 +60,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 14,
     imageUrl: VARA_IMAGES.techAudio,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-gad-02',
@@ -73,6 +75,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 22,
     imageUrl: VARA_IMAGES.gadgetsBanner,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-gad-03',
@@ -86,6 +90,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 40,
     imageUrl: VARA_IMAGES.hero,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-gad-04',
@@ -99,6 +105,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 11,
     imageUrl: VARA_IMAGES.gadgetsBanner,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   // Cosmetics (4 products)
   {
@@ -113,6 +121,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 18,
     imageUrl: VARA_IMAGES.skincareKit,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-cos-02',
@@ -126,6 +136,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 25,
     imageUrl: VARA_IMAGES.skincareKit,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-cos-03',
@@ -139,6 +151,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 16,
     imageUrl: VARA_IMAGES.cosmeticsBanner,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-cos-04',
@@ -152,6 +166,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 9,
     imageUrl: VARA_IMAGES.cosmeticsBanner,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   // Services (4 offerings)
   {
@@ -166,6 +182,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 50,
     imageUrl: VARA_IMAGES.servicesBanner,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-srv-02',
@@ -179,6 +197,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 20,
     imageUrl: VARA_IMAGES.servicesBanner,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-srv-03',
@@ -192,6 +212,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 30,
     imageUrl: VARA_IMAGES.servicesBanner,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
   {
     id: 'prod-srv-04',
@@ -205,6 +227,8 @@ export const SEED_PRODUCTS: Omit<Product, 'createdAt'>[] = [
     stock: 45,
     imageUrl: VARA_IMAGES.hero,
     isAvailable: true,
+    isSeed: true,
+    tag: 'seed',
   },
 ];
 

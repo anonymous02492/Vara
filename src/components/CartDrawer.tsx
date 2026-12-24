@@ -42,7 +42,9 @@ export function CartDrawer() {
     removeItem,
     removeItems,
     clearCart,
+    unavailableProductIds,
   } = useCart();
+  const unavailableSet = useMemo(() => new Set(unavailableProductIds), [unavailableProductIds]);
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -477,9 +479,16 @@ export function CartDrawer() {
 
                           <div className="flex-1 min-w-0 pr-0.5">
                             <div className="flex items-start justify-between gap-1.5">
-                              <p className="text-sm font-bold text-[#0D0D0D] leading-snug line-clamp-2">
-                                {item.name}
-                              </p>
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-[#0D0D0D] leading-snug line-clamp-2">
+                                  {item.name}
+                                </p>
+                                {unavailableSet.has(item.productId) && (
+                                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 rounded">
+                                    Unavailable in marketplace
+                                  </span>
+                                )}
+                              </div>
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -571,13 +580,21 @@ export function CartDrawer() {
               <p className="text-xs text-[#525252]">
                 Pickup is free. Delivery (+₦1,000) can be selected at checkout.
               </p>
+              {unavailableProductIds.length > 0 && (
+                <p className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2">
+                  {unavailableProductIds.length}{' '}
+                  {unavailableProductIds.length === 1 ? 'item is' : 'items are'} no longer available.
+                  Remove unavailable items before checking out.
+                </p>
+              )}
               <button
                 type="button"
+                disabled={unavailableProductIds.length > 0}
                 onClick={() => {
                   closeDrawer();
                   navigate('/checkout');
                 }}
-                className="vara-btn-accent w-full min-h-[46px] py-3 px-5 text-sm font-extrabold rounded-lg active:scale-[0.98] cursor-pointer"
+                className="vara-btn-accent w-full min-h-[46px] py-3 px-5 text-sm font-extrabold rounded-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 Proceed to Checkout
               </button>

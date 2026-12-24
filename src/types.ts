@@ -20,6 +20,7 @@ export interface UserProfile {
   phone: string;
   emailVerified: boolean;
   createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface Store {
@@ -50,6 +51,8 @@ export interface Product {
   stock: number;
   imageUrl: string;
   isAvailable: boolean;
+  isSeed?: boolean;
+  tag?: string;
   createdAt?: unknown;
 }
 

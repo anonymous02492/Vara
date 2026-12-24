@@ -10,6 +10,7 @@ interface ProductCardProps {
   selectionMode?: boolean;
   isSelected?: boolean;
   onToggleSelect?: (product: Product) => void;
+  showSeedBadge?: boolean;
 }
 
 export function ProductCard({
@@ -19,6 +20,7 @@ export function ProductCard({
   selectionMode = false,
   isSelected = false,
   onToggleSelect,
+  showSeedBadge = false,
 }: ProductCardProps) {
   const outOfStock = !product.isAvailable || product.stock <= 0;
 
@@ -92,6 +94,15 @@ export function ProductCard({
               <Check className="w-4 h-4 stroke-[3]" />
             </span>
           </button>
+        )}
+
+        {showSeedBadge && product.isSeed === true && (
+          <span
+            className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[10px] font-extrabold tracking-wide uppercase bg-[#0D0D0D]/85 text-[#C8FF00] border border-[#C8FF00]/60 rounded pointer-events-none"
+            title="Seeded example product"
+          >
+            SEED
+          </span>
         )}
 
         {outOfStock && (

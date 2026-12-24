@@ -1,27 +1,35 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
+  Layers,
+  Package,
   RefreshCw,
   Search,
   ShieldCheck,
   ShieldOff,
+  ShoppingBag,
   Store as StoreIcon,
   Trash2,
   Users,
   XCircle,
-  ShoppingBag,
-  Layers,
 } from 'lucide-react';
+import { SafeImage } from '../components/SafeImage';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ADMIN_EMAIL, getFriendlyErrorMessage } from '../firebase';
 import {
+  deleteAllSeedProducts,
+  deleteProduct,
   deleteStoreAdmin,
   getEffectiveStoreStatus,
   listAllOrdersAdmin,
   listAllStoresAdmin,
   listAllUsersAdmin,
   listProducts,
+  normalizeRole,
   subscribeAllOrdersAdmin,
   subscribeAllProductsAdmin,
   subscribeAllStoresAdmin,
@@ -30,17 +38,37 @@ import {
   updateStoreStatusAdmin,
   updateUserRoleAdmin,
 } from '../services/db';
-import type { Order, OrderStatus, Product, Store, StoreStatus, UserProfile } from '../types';
+import type {
+  Order,
+  OrderStatus,
+  Product,
+  Store,
+  StoreStatus,
+  UserProfile,
+  UserRole,
+} from '../types';
 import { formatNaira, formatOrderDate } from '../utils/format';
 
-type Tab = 'stores' | 'users' | 'orders';
+type Tab = 'stores' | 'products' | 'users' | 'orders';
 type OrderFilter = 'all' | OrderStatus;
+type RoleFilter = 'all' | UserRole;
+
+type PendingAdminAction =
+  | { type: 'delete-product'; product: Product }
+  | { type: 'delete-all-seeds'; count: number }
+  | { type: 'delete-store'; store: Store }
+  | { type: 'change-role'; user: UserProfile; nextRole: UserRole }
+  | null;
 
 export function AdminDashboard() {
+  const { user: currentUser } = useAuth();
   const { showToast } = useToast();
+
   const [tab, setTab] = useState<Tab>('stores');
   const [pendingOnly, setPendingOnly] = useState(false);
   const [userSearch, setUserSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [productSearch, setProductSearch] = useState('');
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
 
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -50,37 +78,49 @@ export function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAdminAction>(null);
+  const [actionInFlight, setActionInFlight] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
+
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
 
   // Live Firestore subscriptions
   useEffect(() => {
     let loadedCount = 0;
     const markReady = () => {
       loadedCount += 1;
-      if (loadedCount >= 2) setLoading(false);
+      if (loadedCount >= 3) setLoading(false);
     };
 
     const onSubError = (error: unknown) => {
-      showToast(getFriendlyErrorMessage(error, 'Live admin sync error.'), 'error');
+      const msg = getFriendlyErrorMessage(error, 'Live admin sync error.');
+      setSubError(msg);
+      showToast(msg, 'error');
       setLoading(false);
     };
 
     const unsubUsers = subscribeAllUsersAdmin((data) => {
       setUsers(data);
+      setSubError(null);
       markReady();
     }, onSubError);
 
     const unsubStores = subscribeAllStoresAdmin((data) => {
       setStores(data);
+      setSubError(null);
       markReady();
     }, onSubError);
 
     const unsubProducts = subscribeAllProductsAdmin((data) => {
       setProducts(data);
+      setSubError(null);
+      markReady();
     }, onSubError);
 
     const unsubOrders = subscribeAllOrdersAdmin((data) => {
       setOrders(data);
+      setSubError(null);
       markReady();
     }, onSubError);
 
@@ -91,6 +131,41 @@ export function AdminDashboard() {
       unsubOrders();
     };
   }, [showToast]);
+
+  // Default focus on Cancel & Escape/Tab trap whenever the confirmation popup opens
+  useEffect(() => {
+    if (!pendingAction) return;
+    const raf = window.requestAnimationFrame(() => {
+      cancelBtnRef.current?.focus();
+    });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !actionInFlight) {
+        e.preventDefault();
+        setPendingAction(null);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const cancelEl = cancelBtnRef.current;
+        const confirmEl = confirmBtnRef.current;
+        if (!cancelEl || !confirmEl) return;
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === cancelEl || active !== confirmEl) {
+            e.preventDefault();
+            confirmEl.focus();
+          }
+        } else if (active === confirmEl || active !== cancelEl) {
+          e.preventDefault();
+          cancelEl.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pendingAction, actionInFlight]);
 
   const handleManualSync = async () => {
     setSyncing(true);
@@ -105,9 +180,12 @@ export function AdminDashboard() {
       setStores(s);
       setProducts(p);
       setOrders(o);
+      setSubError(null);
       showToast('Synced live data from Firestore.', 'success');
     } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Failed to sync data.'), 'error');
+      const msg = getFriendlyErrorMessage(error, 'Failed to sync data.');
+      setSubError(msg);
+      showToast(msg, 'error');
     } finally {
       setSyncing(false);
     }
@@ -129,21 +207,57 @@ export function AdminDashboard() {
     };
   }, [users, stores, products, orders]);
 
+  const roleCounts = useMemo(() => {
+    let buyers = 0;
+    let vendors = 0;
+    let admins = 0;
+    for (const u of users) {
+      const r = normalizeRole(u.role);
+      const effectiveRole: UserRole = u.email.toLowerCase() === ADMIN_EMAIL ? 'admin' : r;
+      if (effectiveRole === 'admin') admins += 1;
+      else if (effectiveRole === 'vendor') vendors += 1;
+      else buyers += 1;
+    }
+    return { all: users.length, buyer: buyers, vendor: vendors, admin: admins };
+  }, [users]);
+
   const displayedStores = useMemo(() => {
     if (!pendingOnly) return stores;
     return stores.filter((s) => getEffectiveStoreStatus(s) === 'pending');
   }, [stores, pendingOnly]);
 
+  const seedProductsCount = useMemo(
+    () => products.filter((p) => p.isSeed === true).length,
+    [products]
+  );
+
+  const displayedProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.storeName || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q) ||
+        (p.isSeed === true && (q === 'seed' || q === 'example' || 'seed example'.includes(q)))
+    );
+  }, [products, productSearch]);
+
   const displayedUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
-      (u) =>
+    return users.filter((u) => {
+      const effectiveRole: UserRole =
+        u.email.toLowerCase() === ADMIN_EMAIL ? 'admin' : normalizeRole(u.role);
+      if (roleFilter !== 'all' && effectiveRole !== roleFilter) return false;
+      if (!q) return true;
+      return (
+        (u.name || '').toLowerCase().includes(q) ||
         (u.username || '').toLowerCase().includes(q) ||
         (u.email || '').toLowerCase().includes(q) ||
-        (u.role || '').toLowerCase().includes(q)
-    );
-  }, [users, userSearch]);
+        effectiveRole.includes(q)
+      );
+    });
+  }, [users, userSearch, roleFilter]);
 
   const displayedOrders = useMemo(() => {
     if (orderFilter === 'all') return orders;
@@ -178,22 +292,13 @@ export function AdminDashboard() {
     }
   };
 
-  const handleDeleteStore = async (store: Store) => {
-    setBusyId(store.id);
-    try {
-      await deleteStoreAdmin(store.id);
-      setConfirmDeleteId(null);
-      showToast(`Deleted seller "${store.name}".`, 'success');
-    } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Failed to delete seller.'), 'error');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleRoleChange = async (targetUser: UserProfile, nextRole: 'buyer' | 'vendor') => {
+  const executeRoleChange = async (targetUser: UserProfile, nextRole: UserRole) => {
     if (targetUser.email.toLowerCase() === ADMIN_EMAIL) {
-      showToast('The primary admin account role cannot be modified here.', 'info');
+      showToast('The primary admin account role cannot be modified.', 'info');
+      return;
+    }
+    if (currentUser?.uid && targetUser.uid === currentUser.uid && nextRole !== 'admin') {
+      showToast('You cannot demote your own admin account.', 'error');
       return;
     }
     setBusyId(targetUser.uid);
@@ -207,6 +312,193 @@ export function AdminDashboard() {
     }
   };
 
+  const handleRoleSelect = (targetUser: UserProfile, rawNextRole: string) => {
+    const nextRole = normalizeRole(rawNextRole);
+    const currentRole = normalizeRole(targetUser.role);
+    if (nextRole === currentRole) return;
+
+    if (targetUser.email.toLowerCase() === ADMIN_EMAIL) {
+      showToast('The primary admin account role cannot be modified.', 'info');
+      return;
+    }
+    if (currentUser?.uid && targetUser.uid === currentUser.uid) {
+      showToast('You cannot change your own admin role.', 'error');
+      return;
+    }
+
+    // Require explicit "Are you sure?" modal for promoting to or demoting from admin
+    if (nextRole === 'admin' || currentRole === 'admin') {
+      setPendingAction({ type: 'change-role', user: targetUser, nextRole });
+      return;
+    }
+
+    void executeRoleChange(targetUser, nextRole);
+  };
+
+  const handleConfirmPendingAction = async () => {
+    if (!pendingAction) return;
+    setActionInFlight(true);
+    try {
+      if (pendingAction.type === 'delete-product') {
+        await deleteProduct(pendingAction.product.id);
+        showToast(`Deleted "${pendingAction.product.name}" from marketplace.`, 'success');
+      } else if (pendingAction.type === 'delete-all-seeds') {
+        const deleted = await deleteAllSeedProducts();
+        showToast(
+          deleted === 0
+            ? 'No seeded products found to delete.'
+            : `Deleted ${deleted} seeded example ${deleted === 1 ? 'product' : 'products'}. Real vendor listings were kept intact.`,
+          'success'
+        );
+      } else if (pendingAction.type === 'delete-store') {
+        await deleteStoreAdmin(pendingAction.store.id);
+        showToast(`Deleted seller "${pendingAction.store.name}".`, 'success');
+      } else if (pendingAction.type === 'change-role') {
+        await executeRoleChange(pendingAction.user, pendingAction.nextRole);
+      }
+      setPendingAction(null);
+    } catch (error) {
+      showToast(getFriendlyErrorMessage(error, 'Action failed. Please try again.'), 'error');
+    } finally {
+      setActionInFlight(false);
+    }
+  };
+
+  const confirmationModal =
+    pendingAction && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            className="fixed inset-0 z-[100] bg-black/65 flex items-center justify-center p-4"
+            onClick={() => {
+              if (!actionInFlight) setPendingAction(null);
+            }}
+            role="presentation"
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="admin-confirm-title"
+              aria-describedby="admin-confirm-desc"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm bg-white text-[#0D0D0D] border-[1.5px] border-[#0D0D0D] shadow-[6px_6px_0px_#0D0D0D] rounded-xl p-5 animate-vara-fade"
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
+                    pendingAction.type === 'change-role'
+                      ? 'bg-amber-50 border-amber-300 text-amber-700'
+                      : 'bg-red-50 border-red-200 text-red-600'
+                  }`}
+                >
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3
+                    id="admin-confirm-title"
+                    className="text-base font-extrabold text-[#0D0D0D] leading-snug"
+                  >
+                    Are you sure?
+                  </h3>
+                  <p id="admin-confirm-desc" className="mt-1 text-xs sm:text-sm text-[#525252]">
+                    {pendingAction.type === 'delete-product' ? (
+                      <>
+                        Do you want to delete{' '}
+                        <strong className="text-[#0D0D0D]">{pendingAction.product.name}</strong>{' '}
+                        from the live marketplace? This removes it immediately on all devices.
+                      </>
+                    ) : pendingAction.type === 'delete-all-seeds' ? (
+                      <>
+                        This will permanently delete all{' '}
+                        <strong className="text-[#0D0D0D] tabular-nums">
+                          {pendingAction.count}
+                        </strong>{' '}
+                        seeded example products. Real vendor products will not be affected.
+                      </>
+                    ) : pendingAction.type === 'delete-store' ? (
+                      <>
+                        Do you want to delete seller{' '}
+                        <strong className="text-[#0D0D0D]">{pendingAction.store.name}</strong>? This
+                        action cannot be undone.
+                      </>
+                    ) : (
+                      <>
+                        Change{' '}
+                        <strong className="text-[#0D0D0D]">
+                          {pendingAction.user.username
+                            ? `@${pendingAction.user.username}`
+                            : pendingAction.user.email}
+                        </strong>{' '}
+                        from{' '}
+                        <strong className="text-[#0D0D0D] uppercase">
+                          {normalizeRole(pendingAction.user.role)}
+                        </strong>{' '}
+                        to{' '}
+                        <strong className="text-[#0D0D0D] uppercase">
+                          {pendingAction.nextRole}
+                        </strong>
+                        ?
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {pendingAction.type === 'delete-product' && (
+                <div className="mt-4 p-2.5 bg-[#F7F5F0] border border-[#0D0D0D]/15 rounded-lg flex items-center gap-3">
+                  <SafeImage
+                    src={pendingAction.product.imageUrl}
+                    alt={pendingAction.product.name}
+                    className="w-12 h-12 rounded-md object-cover border border-[#0D0D0D]/25 bg-[#EAE6DC] shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm font-bold text-[#0D0D0D] truncate">
+                      {pendingAction.product.name}
+                    </p>
+                    <p className="text-xs text-[#525252] tabular-nums">
+                      {formatNaira(pendingAction.product.price)} · {pendingAction.product.storeName}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-5 flex items-center justify-end gap-2.5">
+                <button
+                  ref={cancelBtnRef}
+                  type="button"
+                  disabled={actionInFlight}
+                  onClick={() => setPendingAction(null)}
+                  className="min-h-[44px] px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-white border-[1.5px] border-[#0D0D0D] rounded-lg hover:bg-[#F7F5F0] disabled:opacity-50 transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D]"
+                >
+                  Cancel
+                </button>
+                <button
+                  ref={confirmBtnRef}
+                  type="button"
+                  disabled={actionInFlight}
+                  onClick={() => void handleConfirmPendingAction()}
+                  className={`min-h-[44px] px-4 py-2 text-sm font-extrabold text-white border-[1.5px] border-[#0D0D0D] rounded-lg disabled:opacity-60 transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D0D0D] ${
+                    pendingAction.type === 'change-role'
+                      ? 'bg-[#0D0D0D] hover:bg-[#262626]'
+                      : 'bg-red-600 hover:bg-red-700'
+                  }`}
+                >
+                  {actionInFlight
+                    ? pendingAction.type === 'delete-all-seeds'
+                      ? 'Deleting...'
+                      : 'Working...'
+                    : pendingAction.type === 'change-role'
+                      ? 'Yes, update role'
+                      : pendingAction.type === 'delete-all-seeds'
+                        ? 'Yes, delete seeds'
+                        : 'Yes, delete'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <main className="min-h-[calc(100vh-4rem)] bg-[#0A0A0A] text-[#F7F5F0] pb-28 md:pb-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8">
@@ -215,13 +507,13 @@ export function AdminDashboard() {
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#C8FF00] text-[#0A0A0A] text-[11px] font-extrabold rounded-md">
               <ShieldCheck className="w-3.5 h-3.5 stroke-[2.4]" />
-              <span>Single-Admin Console</span>
+              <span>Admin Console</span>
             </div>
             <h1 className="mt-3 text-2xl sm:text-4xl font-extrabold tracking-tight text-[#F7F5F0]">
               Admin Dashboard
             </h1>
             <p className="mt-1 text-sm text-[#A3A3A3]">
-              Live Firestore oversight for sellers, users, listings, and marketplace orders.
+              Live Firestore oversight for sellers, listings, users, roles, and marketplace orders.
             </p>
           </div>
 
@@ -254,6 +546,19 @@ export function AdminDashboard() {
             </button>
           </div>
         </div>
+
+        {subError && (
+          <div className="mt-5 px-4 py-3 bg-rose-950/70 border border-rose-500/60 rounded-xl flex items-center justify-between gap-3 text-sm text-rose-100">
+            <span>{subError}</span>
+            <button
+              type="button"
+              onClick={() => void handleManualSync()}
+              className="px-3 py-1.5 text-xs font-bold bg-rose-600 text-white rounded-md hover:bg-rose-500 cursor-pointer shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Top Stats Row */}
         <section className="mt-7 grid grid-cols-2 lg:grid-cols-5 gap-3.5">
@@ -317,8 +622,9 @@ export function AdminDashboard() {
             {(
               [
                 { id: 'stores', label: `Sellers & Stores (${stores.length})` },
+                { id: 'products', label: `Listings (${products.length})` },
                 { id: 'users', label: `Users (${users.length})` },
-                { id: 'orders', label: `Orders Overview (${orders.length})` },
+                { id: 'orders', label: `Orders (${orders.length})` },
               ] as const
             ).map((item) => (
               <button
@@ -338,6 +644,20 @@ export function AdminDashboard() {
             ))}
           </div>
 
+          {tab === 'products' && (
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-[#A3A3A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder="Search product, seller, category..."
+                aria-label="Search marketplace listings"
+                className="w-full h-10 pl-9 pr-3 text-sm bg-[#141414] border border-white/25 rounded-lg text-[#F7F5F0] placeholder:text-[#737373] focus:outline-none focus:border-[#C8FF00]"
+              />
+            </div>
+          )}
+
           {tab === 'users' && (
             <div className="relative w-full sm:w-72">
               <Search className="w-4 h-4 text-[#A3A3A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -345,7 +665,8 @@ export function AdminDashboard() {
                 type="search"
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Search username, email, role..."
+                placeholder="Search name, username, email..."
+                aria-label="Search users"
                 className="w-full h-10 pl-9 pr-3 text-sm bg-[#141414] border border-white/25 rounded-lg text-[#F7F5F0] placeholder:text-[#737373] focus:outline-none focus:border-[#C8FF00]"
               />
             </div>
@@ -372,6 +693,34 @@ export function AdminDashboard() {
             </div>
           )}
         </div>
+
+        {/* Role filter chips for Users tab */}
+        {tab === 'users' && !loading && (
+          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter users by role">
+            {(
+              [
+                { id: 'all', label: `All (${roleCounts.all})` },
+                { id: 'buyer', label: `Buyers (${roleCounts.buyer})` },
+                { id: 'vendor', label: `Vendors (${roleCounts.vendor})` },
+                { id: 'admin', label: `Admins (${roleCounts.admin})` },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                aria-pressed={roleFilter === chip.id}
+                onClick={() => setRoleFilter(chip.id)}
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-lg border whitespace-nowrap tabular-nums transition-colors cursor-pointer ${
+                  roleFilter === chip.id
+                    ? 'bg-[#F7F5F0] text-[#0A0A0A] border-[#F7F5F0]'
+                    : 'bg-[#141414] text-[#D4D4D4] border-white/15 hover:border-white/40'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Content Panels */}
         {loading ? (
@@ -493,26 +842,15 @@ export function AdminDashboard() {
                                   Suspend
                                 </button>
                               )}
-                              {confirmDeleteId === store.id ? (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void handleDeleteStore(store)}
-                                  className="px-3 py-1.5 text-xs font-extrabold bg-rose-600 text-white rounded-md hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
-                                >
-                                  Confirm
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => setConfirmDeleteId(store.id)}
-                                  className="p-1.5 text-[#A3A3A3] hover:text-rose-400 hover:bg-white/10 rounded-md cursor-pointer"
-                                  aria-label={`Delete ${store.name}`}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setPendingAction({ type: 'delete-store', store })}
+                                className="p-2 text-[#A3A3A3] hover:text-rose-400 hover:bg-white/10 rounded-md cursor-pointer disabled:opacity-50"
+                                aria-label={`Delete ${store.name}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -523,18 +861,145 @@ export function AdminDashboard() {
               </div>
             )}
           </section>
-        ) : tab === 'users' ? (
+        ) : tab === 'products' ? (
           <section className="mt-6 bg-[#141414] border border-white/15 rounded-xl overflow-hidden">
-            {displayedUsers.length === 0 ? (
+            <div className="px-5 py-3.5 bg-[#0F0F0F] border-b border-white/15 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-[#A3A3A3] tabular-nums">
+                <span className="font-bold text-[#F7F5F0]">
+                  {products.length} {products.length === 1 ? 'listing' : 'listings'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {seedProductsCount} seeded {seedProductsCount === 1 ? 'example' : 'examples'}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={seedProductsCount === 0 || actionInFlight}
+                onClick={() =>
+                  setPendingAction({ type: 'delete-all-seeds', count: seedProductsCount })
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold rounded-lg border transition-colors tabular-nums cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed bg-red-600/20 text-red-200 border-red-500/50 hover:bg-red-600 hover:text-white hover:border-red-600"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>
+                  {seedProductsCount === 0
+                    ? 'No seed products'
+                    : `Delete all seeds (${seedProductsCount})`}
+                </span>
+              </button>
+            </div>
+            {displayedProducts.length === 0 ? (
               <div className="p-14 text-center">
-                <p className="text-base font-extrabold text-[#F7F5F0]">No users match your search</p>
+                <Package className="w-7 h-7 text-[#737373] mx-auto mb-3" />
+                <p className="text-base font-extrabold text-[#F7F5F0]">
+                  {products.length === 0
+                    ? 'No marketplace listings yet'
+                    : 'No listings match your search'}
+                </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#0A0A0A] border-b border-white/15 text-xs font-bold text-[#A3A3A3]">
                     <tr>
-                      <th className="px-5 py-3.5">Username</th>
+                      <th className="px-5 py-3.5">Listing</th>
+                      <th className="px-5 py-3.5">Seller</th>
+                      <th className="px-5 py-3.5">Category</th>
+                      <th className="px-5 py-3.5 text-right">Price</th>
+                      <th className="px-5 py-3.5">Availability</th>
+                      <th className="px-5 py-3.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10">
+                    {displayedProducts.map((product) => {
+                      const inStock = product.isAvailable && product.stock > 0;
+                      return (
+                        <tr key={product.id} className="hover:bg-white/[0.03]">
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3 min-w-[200px]">
+                              <SafeImage
+                                src={product.imageUrl}
+                                alt={product.name}
+                                className="w-11 h-11 rounded-md object-cover border border-white/15 bg-[#1F1F1F] shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-bold text-[#F7F5F0] truncate max-w-[220px]">
+                                    {product.name}
+                                  </p>
+                                  {product.isSeed === true && (
+                                    <span
+                                      className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide bg-amber-400/15 text-amber-300 border border-amber-400/40 rounded shrink-0"
+                                      title="Seeded example product"
+                                    >
+                                      SEED
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-[#737373] truncate max-w-[200px]">
+                                  {product.id}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3.5 text-[#D4D4D4] whitespace-nowrap">
+                            {product.storeName}
+                          </td>
+                          <td className="px-5 py-3.5 text-[#D4D4D4] whitespace-nowrap">
+                            {product.category === 'Cosmetics'
+                              ? 'Skincare & Cosmetics'
+                              : product.category}
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-extrabold text-[#F7F5F0] tabular-nums whitespace-nowrap">
+                            {formatNaira(product.price)}
+                          </td>
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 text-[11px] font-bold rounded ${
+                                inStock
+                                  ? 'bg-[#C8FF00] text-[#0A0A0A]'
+                                  : 'bg-rose-950 text-rose-200 border border-rose-700'
+                              }`}
+                            >
+                              {inStock ? `In stock (${product.stock})` : 'Unavailable'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({ type: 'delete-product', product })
+                              }
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-300 border border-rose-500/40 rounded-md hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
+                              aria-label={`Delete ${product.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        ) : tab === 'users' ? (
+          <section className="mt-4 bg-[#141414] border border-white/15 rounded-xl overflow-hidden">
+            {displayedUsers.length === 0 ? (
+              <div className="p-14 text-center">
+                <p className="text-base font-extrabold text-[#F7F5F0]">
+                  No users match your filter
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#0A0A0A] border-b border-white/15 text-xs font-bold text-[#A3A3A3]">
+                    <tr>
+                      <th className="px-5 py-3.5">User</th>
                       <th className="px-5 py-3.5">Email</th>
                       <th className="px-5 py-3.5">Verified</th>
                       <th className="px-5 py-3.5">Joined</th>
@@ -544,10 +1009,17 @@ export function AdminDashboard() {
                   <tbody className="divide-y divide-white/10">
                     {displayedUsers.map((u) => {
                       const isPrimaryAdmin = u.email.toLowerCase() === ADMIN_EMAIL;
+                      const isSelf = Boolean(currentUser?.uid && u.uid === currentUser.uid);
+                      const roleValue: UserRole = isPrimaryAdmin ? 'admin' : normalizeRole(u.role);
                       return (
                         <tr key={u.uid} className="hover:bg-white/[0.03]">
-                          <td className="px-5 py-4 font-bold text-[#F7F5F0] whitespace-nowrap">
-                            {u.username ? `@${u.username}` : u.name}
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <p className="font-bold text-[#F7F5F0]">
+                              {u.name || (u.username ? `@${u.username}` : 'Member')}
+                            </p>
+                            {u.username && (
+                              <p className="text-xs text-[#737373]">@{u.username}</p>
+                            )}
                           </td>
                           <td className="px-5 py-4 text-[#D4D4D4] whitespace-nowrap">{u.email}</td>
                           <td className="px-5 py-4 whitespace-nowrap">
@@ -570,18 +1042,22 @@ export function AdminDashboard() {
                                 <ShieldCheck className="w-3 h-3" />
                                 <span>admin (locked)</span>
                               </span>
+                            ) : isSelf ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-extrabold bg-[#C8FF00] text-[#0A0A0A] rounded">
+                                <ShieldCheck className="w-3 h-3" />
+                                <span>{roleValue} (you)</span>
+                              </span>
                             ) : (
                               <select
-                                value={u.role === 'vendor' ? 'vendor' : 'buyer'}
+                                value={roleValue}
                                 disabled={busyId === u.uid}
-                                onChange={(e) =>
-                                  void handleRoleChange(u, e.target.value as 'buyer' | 'vendor')
-                                }
+                                onChange={(e) => handleRoleSelect(u, e.target.value)}
                                 aria-label={`Role for ${u.email}`}
-                                className="h-8 px-2.5 text-xs font-bold bg-[#0A0A0A] text-[#F7F5F0] border border-white/30 rounded-md focus:outline-none focus:border-[#C8FF00]"
+                                className="h-9 px-2.5 text-xs font-bold bg-[#0A0A0A] text-[#F7F5F0] border border-white/30 rounded-md focus:outline-none focus:border-[#C8FF00] disabled:opacity-50"
                               >
                                 <option value="buyer">buyer</option>
                                 <option value="vendor">vendor</option>
+                                <option value="admin">admin</option>
                               </select>
                             )}
                           </td>
@@ -657,6 +1133,8 @@ export function AdminDashboard() {
           </section>
         )}
       </div>
+
+      {confirmationModal}
     </main>
   );
 }

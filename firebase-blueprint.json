@@ -13,7 +13,8 @@
         "storeId": { "type": "string", "maxLength": 128 },
         "phone": { "type": "string", "maxLength": 30 },
         "emailVerified": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "username", "name", "email", "role", "storeId", "phone", "emailVerified", "createdAt"]
     },
@@ -66,6 +67,8 @@
         "stock": { "type": "integer" },
         "imageUrl": { "type": "string", "maxLength": 500 },
         "isAvailable": { "type": "boolean" },
+        "isSeed": { "type": "boolean" },
+        "tag": { "type": "string", "maxLength": 24 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "storeId", "storeName", "name", "description", "price", "category", "stock", "imageUrl", "isAvailable", "createdAt"]
