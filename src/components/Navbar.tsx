@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { BrandLogo } from './BrandLogo';
 import { LocationBadge } from './LocationBadge';
+import { NotificationBell } from './NotificationBell';
 import type { HolidayTheme } from '../utils/holidayTheme';
 
 interface NavbarProps {
@@ -152,11 +153,13 @@ export function Navbar({ searchQuery = '', onSearchChange, holidayTheme = null }
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <NotificationBell />
+
             <button
               type="button"
               onClick={openDrawer}
-              className="relative inline-flex items-center gap-2 px-3 py-2 text-sm font-bold text-[#0A0A0A] bg-white border-[1.5px] border-[#0A0A0A] rounded-lg hover:bg-[#C8FF00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="relative min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 px-2.5 sm:px-3 py-2 text-sm font-bold text-[#0A0A0A] bg-white border-[1.5px] border-[#0A0A0A] rounded-lg hover:bg-[#C8FF00] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               aria-label={`Open cart with ${itemCount} items`}
             >
               <ShoppingBag className="w-4 h-4 stroke-[2.2]" />
@@ -173,7 +176,7 @@ export function Navbar({ searchQuery = '', onSearchChange, holidayTheme = null }
                 <button
                   type="button"
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-sm font-bold text-white bg-[#0A0A0A] border-[1.5px] border-[#0A0A0A] rounded-lg hover:bg-[#262626] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-sm font-bold text-white bg-[#0A0A0A] border-[1.5px] border-[#0A0A0A] rounded-lg hover:bg-[#262626] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   aria-expanded={menuOpen}
                 >
                   <UserIcon className="w-4 h-4 shrink-0" />

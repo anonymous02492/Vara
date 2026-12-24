@@ -2,6 +2,13 @@ rules_version = '2';
 
 // Vara — Hardened Cloud Firestore Security Rules
 // Admin Access: Primary admin (iadebiyi92@gmail.com, verified) or verified users with role == 'admin'
+// Role normalization: All client role checks are strictly lowercase ('buyer' | 'vendor' | 'admin').
+//
+// IMPORTANT — PAYSTACK TRANSITION NOTE:
+// During pre-payment testing, buyers may create orders with status == 'paid_held' ONLY when
+// paymentMode == 'test_mock' && paymentStatus == 'paid_simulated'.
+// Once Paystack webhooks are wired, REMOVE the test_mock branch inside /orders/{orderId}
+// `allow create` so ONLY the server webhook (Admin SDK) can set status = 'paid_held' / paymentStatus = 'paid_live'.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -72,8 +79,15 @@ service cloud.firestore {
     function hasVendorStore(storeId) {
       return isEmailVerified()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'vendor'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role is string
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role.lower() == 'vendor'
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId == storeId;
+    }
+
+    function isVendorOfOrder() {
+      return isEmailVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId in existing().storeIds;
     }
 
     // ------------------------------------------------------------------
@@ -110,8 +124,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'slug', 'category', 'description',
-          'location', 'isApproved', 'isVerified', 'status', 'isOpen',
-          'logoUrl', 'bannerUrl', 'isSeed', 'tag', 'createdAt'
+          'location', 'contact', 'hours', 'isApproved', 'isVerified',
+          'verificationStatus', 'status', 'isOpen',
+          'logoUrl', 'bannerUrl', 'isSeed', 'tag', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.ownerId)
@@ -120,15 +135,19 @@ service cloud.firestore {
         && data.category in ['Gadgets', 'Cosmetics', 'Services']
         && data.description is string && data.description.size() >= 5 && data.description.size() <= 500
         && data.location is string && data.location.size() >= 2 && data.location.size() <= 160
+        && (!('contact' in data) || (data.contact is string && data.contact.size() <= 120))
+        && (!('hours' in data) || (data.hours is string && data.hours.size() <= 120))
         && data.isApproved is bool
         && (!('isVerified' in data) || data.isVerified is bool)
+        && (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending', 'verified'])
         && (!('status' in data) || data.status in ['pending', 'approved', 'suspended'])
         && data.isOpen is bool
         && data.logoUrl is string && data.logoUrl.size() <= 500
         && data.bannerUrl is string && data.bannerUrl.size() <= 500
         && (!('isSeed' in data) || data.isSeed is bool)
         && (!('tag' in data) || (data.tag is string && data.tag.size() <= 24))
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidProduct(data) {
@@ -164,7 +183,11 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'buyerId', 'buyerName', 'buyerEmail', 'buyerPhone',
           'items', 'storeIds', 'totalAmount', 'deliveryOption',
-          'deliveryNote', 'paymentStatus', 'status', 'createdAt'
+          'deliveryNote', 'paymentStatus', 'paymentMode', 'escrowStatus', 'status',
+          'handoffPinHash', 'verifiedPinHash',
+          'paidAt', 'readyAt', 'handoffVerifiedAt', 'inspectionEndsAt',
+          'completedAt', 'disputeReason', 'disputedAt', 'resolvedAt', 'resolutionNote',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.buyerId)
@@ -179,8 +202,48 @@ service cloud.firestore {
         && data.totalAmount > 0 && data.totalAmount <= 100000000
         && data.deliveryOption in ['pickup', 'campus_delivery']
         && data.deliveryNote is string && data.deliveryNote.size() <= 300
-        && data.paymentStatus in ['paid_simulated', 'pending']
-        && data.status in ['pending', 'ready', 'completed', 'cancelled']
+        && data.paymentStatus in ['paid_simulated', 'pending', 'paid_live']
+        && (!('paymentMode' in data) || data.paymentMode in ['test_mock', 'paystack'])
+        && (!('escrowStatus' in data) || data.escrowStatus in ['held', 'released', 'refunded', 'disputed'])
+        && data.status in [
+          'pending', 'paid_held', 'ready', 'ready_for_pickup',
+          'inspection_window', 'completed', 'disputed', 'refunded', 'cancelled'
+        ]
+        && (!('handoffPinHash' in data) || (data.handoffPinHash is string && data.handoffPinHash.size() == 64))
+        && (!('verifiedPinHash' in data) || (data.verifiedPinHash is string && data.verifiedPinHash.size() == 64))
+        && (!('paidAt' in data) || data.paidAt is timestamp)
+        && (!('readyAt' in data) || data.readyAt is timestamp)
+        && (!('handoffVerifiedAt' in data) || data.handoffVerifiedAt is timestamp)
+        && (!('inspectionEndsAt' in data) || data.inspectionEndsAt is timestamp)
+        && (!('completedAt' in data) || data.completedAt is timestamp)
+        && (!('disputeReason' in data) || (data.disputeReason is string && data.disputeReason.size() <= 500))
+        && (!('disputedAt' in data) || data.disputedAt is timestamp)
+        && (!('resolvedAt' in data) || data.resolvedAt is timestamp)
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 300))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidHandoffSecret(data) {
+      return data.keys().hasAll(['orderId', 'buyerId', 'handoffPin', 'createdAt'])
+        && data.keys().hasOnly(['orderId', 'buyerId', 'handoffPin', 'createdAt'])
+        && isValidId(data.orderId)
+        && isValidId(data.buyerId)
+        && data.handoffPin is string && data.handoffPin.matches('^[0-9]{6}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'message', 'orderId', 'storeId', 'type', 'read', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && (!('orderId' in data) || data.orderId == null || isValidId(data.orderId))
+        && (!('storeId' in data) || data.storeId == null || isValidId(data.storeId))
+        && (!('type' in data) || data.type in ['order', 'handoff', 'dispute', 'verification', 'system'])
+        && data.read is bool
         && data.createdAt is timestamp;
     }
 
@@ -203,7 +266,7 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // /users/{uid} — PII Isolated (Owner or verified single Admin only)
+    // /users/{uid} — PII Isolated (Owner or verified Admin only)
     // ------------------------------------------------------------------
     match /users/{uid} {
       allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
@@ -244,9 +307,25 @@ service cloud.firestore {
           (
             request.auth.uid == uid &&
             incoming().role == existing().role &&
-            incoming().storeId == existing().storeId &&
             incoming().emailVerified == (request.auth.token.email_verified == true) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'emailVerified', 'updatedAt'])
+            (
+              (
+                incoming().storeId == existing().storeId &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'emailVerified', 'updatedAt'])
+              ) ||
+              // Allow a verified vendor without a store to link their newly created store once
+              (
+                isEmailVerified() &&
+                existing().role is string &&
+                existing().role.lower() == 'vendor' &&
+                existing().storeId == null &&
+                incoming().storeId != null &&
+                isValidId(incoming().storeId) &&
+                existsAfter(/databases/$(database)/documents/stores/$(incoming().storeId)) &&
+                getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.ownerId == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['storeId', 'updatedAt'])
+              )
+            )
           )
         );
 
@@ -254,7 +333,8 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // /stores/{storeId} — Public read for approved stores only
+    // /stores/{storeId} — Public read for approved stores; Owner or Admin write
+    // verificationStatus can ONLY be set to 'verified' by Admins.
     // ------------------------------------------------------------------
     match /stores/{storeId} {
       allow get: if isValidId(storeId) && (
@@ -277,6 +357,9 @@ service cloud.firestore {
           (
             incoming().ownerId == request.auth.uid &&
             incoming().isApproved == false &&
+            (!('isVerified' in incoming()) || incoming().isVerified == false) &&
+            (!('verificationStatus' in incoming()) || incoming().verificationStatus in ['unverified', 'pending']) &&
+            (!('status' in incoming()) || incoming().status == 'pending') &&
             (!('isSeed' in incoming()) || incoming().isSeed == false)
           )
         );
@@ -291,8 +374,9 @@ service cloud.firestore {
             (incoming().createdAt == existing().createdAt || incoming().createdAt == request.time) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'ownerId', 'name', 'slug', 'category', 'description', 'location',
-              'isApproved', 'isVerified', 'status', 'isOpen', 'logoUrl', 'bannerUrl',
-              'isSeed', 'tag', 'createdAt'
+              'contact', 'hours', 'isApproved', 'isVerified', 'verificationStatus',
+              'status', 'isOpen', 'logoUrl', 'bannerUrl', 'isSeed', 'tag',
+              'createdAt', 'updatedAt'
             ])
           ) ||
           (
@@ -300,8 +384,19 @@ service cloud.firestore {
             incoming().ownerId == existing().ownerId &&
             incoming().createdAt == existing().createdAt &&
             incoming().isApproved == existing().isApproved &&
+            (!('isVerified' in incoming()) || incoming().isVerified == existing().get('isVerified', false)) &&
+            (!('status' in incoming()) || incoming().status == existing().get('status', 'pending')) &&
+            (
+              !('verificationStatus' in incoming().diff(existing()).affectedKeys()) ||
+              (
+                existing().get('verificationStatus', 'unverified') == 'unverified' &&
+                incoming().verificationStatus == 'pending'
+              )
+            ) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'description', 'location', 'isOpen', 'logoUrl', 'bannerUrl'
+              'name', 'slug', 'category', 'description', 'location',
+              'contact', 'hours', 'isOpen', 'logoUrl', 'bannerUrl',
+              'verificationStatus', 'updatedAt'
             ])
           )
         );
@@ -363,25 +458,20 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // /orders/{orderId} — Verified Buyer, Involved Vendor(s), or Admin only
+    // /orders/{orderId} — Escrow Order State Machine
+    // Plaintext handoffPin is NOT stored here (see /orders/{orderId}/private/handoff).
     // ------------------------------------------------------------------
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isSignedIn() && (
         existing().buyerId == request.auth.uid ||
         isAdmin() ||
-        (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId in existing().storeIds
-        )
+        isVendorOfOrder()
       );
 
       allow list: if isSignedIn() && (
         existing().buyerId == request.auth.uid ||
         isAdmin() ||
-        (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId in existing().storeIds
-        )
+        isVendorOfOrder()
       );
 
       allow create: if isValidId(orderId)
@@ -391,7 +481,24 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && (
           isAdmin() ||
-          (incoming().status == 'pending' && incoming().buyerId == request.auth.uid)
+          (
+            incoming().buyerId == request.auth.uid &&
+            incoming().paymentStatus != 'paid_live' &&
+            (
+              // Standard pending order creation
+              incoming().status == 'pending' ||
+              // TEMPORARY PRE-PAYSTACK TEST MODE:
+              // Remove this branch once Paystack webhooks write paid_held orders server-side.
+              (
+                incoming().status == 'paid_held' &&
+                incoming().escrowStatus == 'held' &&
+                incoming().paymentMode == 'test_mock' &&
+                incoming().paymentStatus == 'paid_simulated' &&
+                'handoffPinHash' in incoming() &&
+                incoming().paidAt == request.time
+              )
+            )
+          )
         );
 
       allow update: if isValidId(orderId)
@@ -399,35 +506,160 @@ service cloud.firestore {
         && isValidOrder(incoming())
         && incoming().id == existing().id
         && (
+          // Admin full escrow controls (force release after 48h, resolve dispute refund/release, re-seed)
           (
             isAdmin() &&
             (incoming().createdAt == existing().createdAt || incoming().createdAt == request.time)
           ) ||
+          // Buyer transitions (strictly immutable pricing/items/payment fields)
           (
+            existing().buyerId == request.auth.uid &&
             incoming().buyerId == existing().buyerId &&
             incoming().createdAt == existing().createdAt &&
-            existing().status != 'completed' &&
-            existing().status != 'cancelled' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+            incoming().totalAmount == existing().totalAmount &&
+            incoming().items == existing().items &&
+            incoming().storeIds == existing().storeIds &&
+            incoming().paymentStatus == existing().paymentStatus &&
             (
+              // Cancel legacy pending order
               (
-                existing().buyerId == request.auth.uid &&
                 existing().status == 'pending' &&
-                incoming().status == 'cancelled'
+                incoming().status == 'cancelled' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
               ) ||
+              // Early release funds once buyer confirms item OK during inspection window
               (
-                exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId in existing().storeIds &&
-                (
-                  (existing().status == 'pending' && incoming().status in ['ready', 'cancelled']) ||
-                  (existing().status == 'ready' && incoming().status == 'completed')
-                )
+                existing().status == 'inspection_window' &&
+                incoming().status == 'completed' &&
+                incoming().escrowStatus == 'released' &&
+                incoming().completedAt == request.time &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'escrowStatus', 'completedAt', 'updatedAt'])
+              ) ||
+              // Report issue / open dispute during ready_for_pickup or inspection_window
+              (
+                existing().status in ['ready_for_pickup', 'inspection_window'] &&
+                incoming().status == 'disputed' &&
+                incoming().escrowStatus == 'disputed' &&
+                incoming().disputedAt == request.time &&
+                'disputeReason' in incoming() &&
+                incoming().disputeReason.size() >= 5 &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'escrowStatus', 'disputeReason', 'disputedAt', 'updatedAt'])
+              )
+            )
+          ) ||
+          // Vendor transitions (strictly immutable pricing/items/payment/pinHash)
+          (
+            isVendorOfOrder() &&
+            incoming().buyerId == existing().buyerId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().totalAmount == existing().totalAmount &&
+            incoming().items == existing().items &&
+            incoming().storeIds == existing().storeIds &&
+            incoming().paymentStatus == existing().paymentStatus &&
+            (
+              // Legacy pending -> ready / cancelled
+              (
+                existing().status == 'pending' &&
+                incoming().status in ['ready', 'ready_for_pickup', 'cancelled'] &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'readyAt', 'updatedAt'])
+              ) ||
+              // paid_held -> ready_for_pickup
+              (
+                existing().status == 'paid_held' &&
+                incoming().status == 'ready_for_pickup' &&
+                incoming().readyAt == request.time &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'readyAt', 'updatedAt'])
+              ) ||
+              // ready_for_pickup -> inspection_window (MUST match SHA-256 handoffPinHash!)
+              (
+                existing().status == 'ready_for_pickup' &&
+                incoming().status == 'inspection_window' &&
+                incoming().handoffVerifiedAt == request.time &&
+                'inspectionEndsAt' in incoming() &&
+                incoming().inspectionEndsAt is timestamp &&
+                'handoffPinHash' in existing() &&
+                'verifiedPinHash' in incoming() &&
+                incoming().verifiedPinHash == existing().handoffPinHash &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'handoffVerifiedAt', 'inspectionEndsAt', 'verifiedPinHash', 'updatedAt'
+                ])
+              ) ||
+              // Legacy ready -> completed (pre-escrow seed orders without handoffPinHash)
+              (
+                existing().status == 'ready' &&
+                !('handoffPinHash' in existing()) &&
+                incoming().status == 'completed' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
               )
             )
           )
         );
 
       allow delete: if isValidId(orderId) && isAdmin();
+
+      // Isolated plaintext 6-digit handoff PIN — strictly visible to buyerId and Admins ONLY!
+      match /private/{docId} {
+        allow get: if docId == 'handoff'
+          && isSignedIn()
+          && (existing().buyerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && isAdmin();
+
+        allow create: if docId == 'handoff'
+          && isEmailVerified()
+          && isValidHandoffSecret(incoming())
+          && incoming().orderId == orderId
+          && incoming().createdAt == request.time
+          && (
+            isAdmin() ||
+            (
+              incoming().buyerId == request.auth.uid &&
+              existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
+              getAfter(/databases/$(database)/documents/orders/$(orderId)).data.buyerId == request.auth.uid
+            )
+          );
+
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // /notifications/{notificationId} — User-scoped notifications + shared 'admin' alerts
+    // ------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        (existing().userId == 'admin' && isAdmin()) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        (existing().userId == 'admin' && isAdmin()) ||
+        isAdmin()
+      );
+
+      allow create: if isValidId(notificationId)
+        && isEmailVerified()
+        && isValidNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().read == false
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(notificationId)
+        && isSignedIn()
+        && (
+          existing().userId == request.auth.uid ||
+          (existing().userId == 'admin' && isAdmin()) ||
+          isAdmin()
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && incoming().read is bool;
+
+      allow delete: if isValidId(notificationId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        (existing().userId == 'admin' && isAdmin()) ||
+        isAdmin()
+      );
     }
   }
 }

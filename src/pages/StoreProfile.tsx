@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Package } from 'lucide-react';
+import { ArrowLeft, Clock, MapPin, Package, Phone } from 'lucide-react';
+import { EmptyState } from '../components/EmptyState';
 import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { SafeImage } from '../components/SafeImage';
 import { StatusBadge } from '../components/StatusBadge';
+import { VerifiedStoreBadge } from '../components/VerifiedStoreBadge';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { getFriendlyErrorMessage } from '../firebase';
 import { getStoreById, listProductsByStore } from '../services/db';
 import type { Product, Store } from '../types';
+import { isStoreVerified } from '../utils/escrow';
 
 export function StoreProfile() {
   const { storeId } = useParams<{ storeId: string }>();
@@ -64,27 +67,25 @@ export function StoreProfile() {
 
   if (!store) {
     return (
-      <main className="max-w-xl mx-auto px-4 py-20 text-center pb-28">
-        <h1 className="text-2xl font-extrabold text-[#0D0D0D]">Seller not found</h1>
-        <p className="mt-2 text-sm text-[#525252]">
-          This seller profile may be suspended or unavailable.
-        </p>
-        <Link
-          to="/"
-          className="vara-btn-accent mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold rounded-lg"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Explore Marketplace</span>
-        </Link>
+      <main className="max-w-xl mx-auto px-4 py-16 pb-28">
+        <EmptyState
+          icon={Package}
+          title="Seller not found"
+          description="This seller profile may be pending review, suspended, or unavailable."
+          actionLabel="Explore Marketplace"
+          actionTo="/"
+        />
       </main>
     );
   }
+
+  const verified = isStoreVerified(store);
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-28 md:pb-24">
       <Link
         to="/"
-        className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0D0D0D] hover:underline mb-5"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-[#0D0D0D] hover:underline mb-3"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>All Sellers</span>
@@ -92,35 +93,53 @@ export function StoreProfile() {
 
       {/* Seller Header Banner */}
       <section className="border-[1.5px] border-[#0D0D0D] shadow-[4px_4px_0px_#0D0D0D] rounded-xl overflow-hidden bg-white">
-        <div className="relative h-48 sm:h-64 bg-[#EAE6DC] border-b-[1.5px] border-[#0D0D0D]">
+        <div className="relative h-52 sm:h-64 bg-[#EAE6DC] border-b-[1.5px] border-[#0D0D0D]">
           <SafeImage
             src={store.bannerUrl}
             alt={store.name}
             fallbackLabel={store.name}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/85 via-[#0D0D0D]/30 to-transparent" />
-          <div className="absolute bottom-5 left-5 right-5 flex flex-wrap items-end justify-between gap-4">
-            <div className="text-white">
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/90 via-[#0D0D0D]/35 to-transparent" />
+          <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-3">
+            <div className="text-white min-w-0">
               <p className="text-xs font-extrabold text-[#C8FF00]">
                 {store.category === 'Cosmetics' ? 'Skincare & Cosmetics' : store.category}
               </p>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight">{store.name}</h1>
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[#E5E5E5]">
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{store.name}</h1>
+                {verified && <VerifiedStoreBadge />}
+              </div>
+              <p className="mt-1 inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#E5E5E5]">
                 <MapPin className="w-4 h-4 shrink-0" />
                 <span>{store.location}</span>
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {store.isApproved && <StatusBadge status="verified" />}
               <StatusBadge status={store.isOpen ? 'open' : 'closed'} />
             </div>
           </div>
         </div>
-        <div className="p-5 sm:p-6">
+        <div className="p-5 sm:p-6 space-y-3">
           <p className="text-sm sm:text-base text-[#3F3F46] max-w-3xl leading-relaxed">
             {store.description}
           </p>
+          {(store.contact || store.hours) && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-[#0D0D0D]/10 text-xs font-semibold text-[#525252]">
+              {store.contact && (
+                <span className="inline-flex items-center gap-1.5 text-[#0D0D0D]">
+                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                  <span>{store.contact}</span>
+                </span>
+              )}
+              {store.hours && (
+                <span className="inline-flex items-center gap-1.5 text-[#0D0D0D]">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>{store.hours}</span>
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -133,19 +152,20 @@ export function StoreProfile() {
         </div>
 
         {products.length === 0 ? (
-          <div className="border-[1.5px] border-[#0D0D0D] rounded-xl bg-white px-6 py-14 text-center">
-            <Package className="w-7 h-7 text-[#0D0D0D] mx-auto mb-3" />
-            <p className="text-base font-extrabold text-[#0D0D0D]">No listings yet</p>
-            <p className="mt-1 text-sm text-[#525252]">
-              This seller has not published any products or services yet.
-            </p>
-          </div>
+          <EmptyState
+            icon={Package}
+            title="No listings here yet"
+            description="No listings here yet — check back soon or explore other verified stores."
+            actionLabel="Browse Marketplace"
+            actionTo="/"
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {products.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
+                isStoreVerified={verified}
                 onSelect={setSelectedProduct}
                 onQuickAdd={(p) => {
                   addItem(p, 1);

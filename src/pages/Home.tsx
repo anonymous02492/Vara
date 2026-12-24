@@ -6,6 +6,7 @@ import { ProductCard } from '../components/ProductCard';
 import { ProductModal } from '../components/ProductModal';
 import { SafeImage } from '../components/SafeImage';
 import { StatusBadge } from '../components/StatusBadge';
+import { VerifiedStoreBadge } from '../components/VerifiedStoreBadge';
 import { VaraView } from '../components/vara-view/VaraView';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -19,6 +20,7 @@ import {
 import type { Product, Store } from '../types';
 import type { VaraPin } from '../types/varaView';
 import type { HolidayTheme } from '../utils/holidayTheme';
+import { isStoreVerified } from '../utils/escrow';
 import { VARA_IMAGES, formatNaira } from '../utils/format';
 
 type CategoryFilter =
@@ -186,9 +188,10 @@ export function Home({
     });
   }, [stores, activeCategory, searchQuery]);
 
+  const storeMap = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores]);
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const storeMap = new Map(stores.map((s) => [s.id, s]));
     return products.filter((product) => {
       const parentStore = storeMap.get(product.storeId);
       const textBlob = `${product.name} ${product.description} ${product.storeName} ${parentStore?.description || ''} ${parentStore?.location || ''}`;
@@ -199,7 +202,7 @@ export function Home({
         product.category.toLowerCase().includes(q);
       return matchesCat && matchesQuery;
     });
-  }, [products, stores, activeCategory, searchQuery]);
+  }, [products, storeMap, activeCategory, searchQuery]);
 
   const handleQuickAdd = (product: Product) => {
     addItem(product, 1);
@@ -563,9 +566,12 @@ export function Home({
                     </span>
                     <StatusBadge status={store.isOpen ? 'open' : 'closed'} />
                   </div>
-                  <h3 className="mt-2 text-lg font-extrabold text-[#0D0D0D] group-hover:underline decoration-2 underline-offset-2">
-                    {store.name}
-                  </h3>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <h3 className="text-lg font-extrabold text-[#0D0D0D] group-hover:underline decoration-2 underline-offset-2">
+                      {store.name}
+                    </h3>
+                    {isStoreVerified(store) && <VerifiedStoreBadge compact />}
+                  </div>
                   <p className="mt-1.5 text-sm text-[#525252] line-clamp-2 flex-1">
                     {store.description}
                   </p>
@@ -636,17 +642,15 @@ export function Home({
             ))}
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="border-[1.5px] border-[#0D0D0D] rounded-xl bg-white px-6 py-10 text-center">
+          <div className="border-[1.5px] border-[#0D0D0D] shadow-[3px_3px_0px_#0D0D0D] rounded-xl bg-white px-6 py-12 text-center">
             <p className="text-base font-extrabold text-[#0D0D0D]">
               {products.length === 0
-                ? 'No listings available yet'
+                ? 'No listings here yet'
                 : 'No listings match your filter'}
             </p>
-            <p className="mt-1 text-sm text-[#525252]">
+            <p className="mt-1.5 text-sm text-[#525252] max-w-md mx-auto">
               {products.length === 0
-                ? isUserAdmin
-                  ? 'Seed the sample sellers above to load 12 curated products and services.'
-                  : 'Listings will appear here once verified sellers publish their catalogs.'
+                ? 'No listings here yet — check back soon or list the first item.'
                 : 'Try a different keyword or select another category chip.'}
             </p>
             {(searchQuery || activeCategory !== 'All') && (
@@ -656,7 +660,7 @@ export function Home({
                   setActiveCategory('All');
                   onSearchChange('');
                 }}
-                className="mt-4 px-4 py-2 text-sm font-bold text-[#0D0D0D] bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] rounded-lg cursor-pointer"
+                className="mt-4 min-h-[44px] px-5 py-2 text-sm font-bold text-[#0D0D0D] bg-[#C8FF00] border-[1.5px] border-[#0D0D0D] rounded-lg cursor-pointer"
               >
                 Show All Listings
               </button>
@@ -674,6 +678,7 @@ export function Home({
                 isSelected={selectedProductIds.includes(product.id)}
                 onToggleSelect={handleToggleProductSelect}
                 showSeedBadge={isUserAdmin}
+                isStoreVerified={isStoreVerified(storeMap.get(product.storeId))}
               />
             ))}
           </div>

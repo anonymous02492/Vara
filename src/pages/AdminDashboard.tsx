@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -8,11 +9,12 @@ import {
   Layers,
   Package,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
-  ShieldOff,
   ShoppingBag,
   Store as StoreIcon,
+  Timer,
   Trash2,
   Users,
   XCircle,
@@ -25,6 +27,7 @@ import { ADMIN_EMAIL, getFriendlyErrorMessage } from '../firebase';
 import {
   deleteProduct,
   deleteStoreAdmin,
+  forceReleaseOrderAdmin,
   getEffectiveStoreStatus,
   isTaggedSeed,
   listAllOrdersAdmin,
@@ -32,11 +35,12 @@ import {
   listAllUsersAdmin,
   listProducts,
   normalizeRole,
+  resolveOrderDisputeAdmin,
+  setStoreVerificationStatusAdmin,
   subscribeAllOrdersAdmin,
   subscribeAllProductsAdmin,
   subscribeAllStoresAdmin,
   subscribeAllUsersAdmin,
-  toggleStoreVerifiedAdmin,
   updateStoreStatusAdmin,
   updateUserRoleAdmin,
 } from '../services/db';
@@ -48,10 +52,16 @@ import type {
   StoreStatus,
   UserProfile,
   UserRole,
+  VerificationStatus,
 } from '../types';
+import {
+  formatRemainingTime,
+  getEffectiveVerificationStatus,
+  isInspectionWindowExpired,
+} from '../utils/escrow';
 import { formatNaira, formatOrderDate } from '../utils/format';
 
-type Tab = 'stores' | 'products' | 'users' | 'orders';
+type Tab = 'stores' | 'products' | 'users' | 'orders' | 'disputes';
 type OrderFilter = 'all' | OrderStatus;
 type RoleFilter = 'all' | UserRole;
 
@@ -59,6 +69,8 @@ type PendingAdminAction =
   | { type: 'delete-product'; product: Product }
   | { type: 'delete-store'; store: Store }
   | { type: 'change-role'; user: UserProfile; nextRole: UserRole }
+  | { type: 'resolve-dispute'; order: Order; resolution: 'release' | 'refund'; note: string }
+  | { type: 'force-release'; order: Order }
   | null;
 
 export function AdminDashboard() {
@@ -74,13 +86,19 @@ export function AdminDashboard() {
     openCleanupModal,
   } = useAdminSeed();
   const { showToast } = useToast();
+  const location = useLocation();
+  const navTab = (location.state as { tab?: Tab } | null)?.tab;
 
-  const [tab, setTab] = useState<Tab>('stores');
+  const [tab, setTab] = useState<Tab>(navTab || 'stores');
+  useEffect(() => {
+    if (navTab) setTab(navTab);
+  }, [navTab]);
   const [pendingOnly, setPendingOnly] = useState(false);
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [productSearch, setProductSearch] = useState('');
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
+  const [disputeNotes, setDisputeNotes] = useState<Record<string, string>>({});
 
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
@@ -204,19 +222,30 @@ export function AdminDashboard() {
 
   const stats = useMemo(() => {
     const pendingApprovals = stores.filter((s) => getEffectiveStoreStatus(s) === 'pending').length;
+    const pendingVerify = stores.filter(
+      (s) => getEffectiveVerificationStatus(s) === 'pending'
+    ).length;
     const activeListings = products.filter((p) => p.isAvailable && p.stock > 0).length;
+    const openDisputes = orders.filter((o) => o.status === 'disputed').length;
     const gmv = orders
-      .filter((o) => o.status !== 'cancelled')
+      .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
       .reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
     return {
       totalUsers: users.length,
       totalStores: stores.length,
       pendingApprovals,
+      pendingVerify,
       activeListings,
+      openDisputes,
       totalOrders: orders.length,
       gmv,
     };
   }, [users, stores, products, orders]);
+
+  const disputedOrders = useMemo(
+    () => orders.filter((o) => o.status === 'disputed'),
+    [orders]
+  );
 
   const roleCounts = useMemo(() => {
     let buyers = 0;
@@ -287,17 +316,15 @@ export function AdminDashboard() {
     }
   };
 
-  const handleToggleVerified = async (store: Store) => {
+  const handleVerificationChange = async (store: Store, nextStatus: VerificationStatus) => {
+    const current = getEffectiveVerificationStatus(store);
+    if (nextStatus === current) return;
     setBusyId(store.id);
-    const current = store.isVerified ?? store.isApproved;
     try {
-      await toggleStoreVerifiedAdmin(store.id, !current);
-      showToast(
-        !current ? `${store.name} verified badge enabled.` : `${store.name} verified badge removed.`,
-        'success'
-      );
+      await setStoreVerificationStatusAdmin(store.id, store.ownerId, store.name, nextStatus);
+      showToast(`${store.name} verification set to ${nextStatus}.`, 'success');
     } catch (error) {
-      showToast(getFriendlyErrorMessage(error, 'Failed to toggle verified status.'), 'error');
+      showToast(getFriendlyErrorMessage(error, 'Failed to update verification status.'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -358,6 +385,22 @@ export function AdminDashboard() {
         showToast(`Deleted seller "${pendingAction.store.name}".`, 'success');
       } else if (pendingAction.type === 'change-role') {
         await executeRoleChange(pendingAction.user, pendingAction.nextRole);
+      } else if (pendingAction.type === 'resolve-dispute') {
+        await resolveOrderDisputeAdmin(
+          pendingAction.order,
+          pendingAction.resolution,
+          pendingAction.note
+        );
+        setDisputeNotes((prev) => ({ ...prev, [pendingAction.order.id]: '' }));
+        showToast(
+          pendingAction.resolution === 'release'
+            ? 'Dispute resolved — funds released to seller.'
+            : 'Dispute resolved — order refunded to buyer.',
+          'success'
+        );
+      } else if (pendingAction.type === 'force-release') {
+        await forceReleaseOrderAdmin(pendingAction.order);
+        showToast('Escrow funds force-released to seller.', 'success');
       }
       setPendingAction(null);
     } catch (error) {
@@ -414,6 +457,32 @@ export function AdminDashboard() {
                         Do you want to delete seller{' '}
                         <strong className="text-[#0D0D0D]">{pendingAction.store.name}</strong>? This
                         action cannot be undone.
+                      </>
+                    ) : pendingAction.type === 'resolve-dispute' ? (
+                      <>
+                        Resolve dispute on{' '}
+                        <strong className="text-[#0D0D0D]">
+                          #{pendingAction.order.id.slice(-8).toUpperCase()}
+                        </strong>{' '}
+                        by{' '}
+                        <strong className="text-[#0D0D0D]">
+                          {pendingAction.resolution === 'release'
+                            ? 'releasing escrow funds to the seller'
+                            : 'refunding the buyer'}
+                        </strong>
+                        ? Both parties will be notified immediately.
+                      </>
+                    ) : pendingAction.type === 'force-release' ? (
+                      <>
+                        Force-release{' '}
+                        <strong className="text-[#0D0D0D] tabular-nums">
+                          {formatNaira(pendingAction.order.totalAmount)}
+                        </strong>{' '}
+                        for order{' '}
+                        <strong className="text-[#0D0D0D]">
+                          #{pendingAction.order.id.slice(-8).toUpperCase()}
+                        </strong>{' '}
+                        to the seller?
                       </>
                     ) : (
                       <>
@@ -481,7 +550,13 @@ export function AdminDashboard() {
                     ? 'Working...'
                     : pendingAction.type === 'change-role'
                       ? 'Yes, update role'
-                      : 'Yes, delete'}
+                      : pendingAction.type === 'resolve-dispute'
+                        ? pendingAction.resolution === 'release'
+                          ? 'Yes, release funds'
+                          : 'Yes, refund buyer'
+                        : pendingAction.type === 'force-release'
+                          ? 'Yes, release funds'
+                          : 'Yes, delete'}
                 </button>
               </div>
             </div>
@@ -644,10 +719,11 @@ export function AdminDashboard() {
           <div className="flex items-center gap-2 overflow-x-auto pb-1" role="tablist">
             {(
               [
-                { id: 'stores', label: `Sellers & Stores (${stores.length})` },
+                { id: 'stores', label: `Stores & Verification (${stores.length})` },
                 { id: 'products', label: `Listings (${products.length})` },
                 { id: 'users', label: `Users (${users.length})` },
                 { id: 'orders', label: `Orders (${orders.length})` },
+                { id: 'disputes', label: `Disputes (${stats.openDisputes})` },
               ] as const
             ).map((item) => (
               <button
@@ -697,22 +773,32 @@ export function AdminDashboard() {
 
           {tab === 'orders' && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {(['all', 'pending', 'ready', 'completed', 'cancelled'] as OrderFilter[]).map(
-                (status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setOrderFilter(status)}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-md border capitalize whitespace-nowrap cursor-pointer ${
-                      orderFilter === status
-                        ? 'bg-[#F7F5F0] text-[#0A0A0A] border-[#F7F5F0]'
-                        : 'bg-[#141414] text-[#A3A3A3] border-white/15 hover:border-white/40'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                )
-              )}
+              {(
+                [
+                  'all',
+                  'paid_held',
+                  'ready_for_pickup',
+                  'inspection_window',
+                  'disputed',
+                  'completed',
+                  'refunded',
+                  'pending',
+                  'cancelled',
+                ] as OrderFilter[]
+              ).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setOrderFilter(status)}
+                  className={`min-h-[38px] px-3 py-1.5 text-xs font-bold rounded-md border capitalize whitespace-nowrap cursor-pointer ${
+                    orderFilter === status
+                      ? 'bg-[#F7F5F0] text-[#0A0A0A] border-[#F7F5F0]'
+                      : 'bg-[#141414] text-[#A3A3A3] border-white/15 hover:border-white/40'
+                  }`}
+                >
+                  {status.replace(/_/g, ' ')}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -786,7 +872,6 @@ export function AdminDashboard() {
                   <tbody className="divide-y divide-white/10">
                     {displayedStores.map((store) => {
                       const effStatus = getEffectiveStoreStatus(store);
-                      const isVerified = store.isVerified ?? store.isApproved;
                       const busy = busyId === store.id;
 
                       return (
@@ -820,28 +905,28 @@ export function AdminDashboard() {
                             </span>
                           </td>
                           <td className="px-5 py-4 whitespace-nowrap">
-                            <button
-                              type="button"
+                            <select
+                              value={getEffectiveVerificationStatus(store)}
                               disabled={busy}
-                              onClick={() => void handleToggleVerified(store)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded border transition-colors cursor-pointer disabled:opacity-50 ${
-                                isVerified
-                                  ? 'bg-white/10 text-[#C8FF00] border-[#C8FF00]/50 hover:bg-white/20'
-                                  : 'bg-transparent text-[#A3A3A3] border-white/20 hover:border-white/50'
+                              onChange={(e) =>
+                                void handleVerificationChange(
+                                  store,
+                                  e.target.value as VerificationStatus
+                                )
+                              }
+                              aria-label={`Verification status for ${store.name}`}
+                              className={`h-10 px-2.5 text-xs font-bold rounded-md border focus:outline-none disabled:opacity-50 cursor-pointer ${
+                                getEffectiveVerificationStatus(store) === 'verified'
+                                  ? 'bg-emerald-950 text-emerald-200 border-emerald-500/60'
+                                  : getEffectiveVerificationStatus(store) === 'pending'
+                                    ? 'bg-amber-950 text-amber-200 border-amber-500/60'
+                                    : 'bg-[#0A0A0A] text-[#D4D4D4] border-white/30'
                               }`}
                             >
-                              {isVerified ? (
-                                <>
-                                  <ShieldCheck className="w-3.5 h-3.5" />
-                                  <span>Verified</span>
-                                </>
-                              ) : (
-                                <>
-                                  <ShieldOff className="w-3.5 h-3.5" />
-                                  <span>Unverified</span>
-                                </>
-                              )}
-                            </button>
+                              <option value="unverified">Unverified</option>
+                              <option value="pending">Pending</option>
+                              <option value="verified">Verified</option>
+                            </select>
                           </td>
                           <td className="px-5 py-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
@@ -1108,6 +1193,102 @@ export function AdminDashboard() {
               </div>
             )}
           </section>
+        ) : tab === 'disputes' ? (
+          <section className="mt-6 space-y-4">
+            {disputedOrders.length === 0 ? (
+              <div className="bg-[#141414] border border-white/15 rounded-xl p-14 text-center">
+                <CheckCircle2 className="w-8 h-8 text-[#C8FF00] mx-auto mb-3" />
+                <p className="text-base font-extrabold text-[#F7F5F0]">No open disputes</p>
+                <p className="mt-1 text-sm text-[#A3A3A3]">
+                  All escrow orders are running smoothly. Disputes opened by buyers will appear here.
+                </p>
+              </div>
+            ) : (
+              disputedOrders.map((order) => (
+                <article
+                  key={order.id}
+                  className="bg-[#141414] border border-rose-500/60 rounded-xl p-5 space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                    <div>
+                      <p className="text-sm font-extrabold text-[#C8FF00] tabular-nums">
+                        Order #{order.id.slice(-8).toUpperCase()}
+                      </p>
+                      <p className="text-xs text-[#A3A3A3]">
+                        {order.buyerName} ({order.buyerEmail}) ·{' '}
+                        {Array.from(new Set(order.items.map((i) => i.storeName))).join(', ')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base font-extrabold text-white tabular-nums">
+                        {formatNaira(order.totalAmount)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold bg-rose-950 text-rose-200 border border-rose-500/60 rounded">
+                        <AlertTriangle className="w-3 h-3" />
+                        Disputed
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-lg bg-rose-950/40 border border-rose-500/40 text-sm text-rose-100">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-rose-300 mb-1">
+                      Buyer Dispute Reason
+                    </p>
+                    <p>{order.disputeReason || 'No reason provided.'}</p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-[#A3A3A3]">
+                      Admin Resolution Note (optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={disputeNotes[order.id] || ''}
+                      onChange={(e) =>
+                        setDisputeNotes((prev) => ({ ...prev, [order.id]: e.target.value }))
+                      }
+                      placeholder="e.g. Verified photo evidence with buyer & vendor..."
+                      className="w-full h-11 px-3 text-sm bg-[#0A0A0A] text-[#F7F5F0] border border-white/25 rounded-lg focus:outline-none focus:border-[#C8FF00]"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingAction({
+                          type: 'resolve-dispute',
+                          order,
+                          resolution: 'refund',
+                          note: disputeNotes[order.id] || '',
+                        })
+                      }
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-extrabold text-white bg-rose-600 border border-rose-400 rounded-lg hover:bg-rose-700 cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>Resolve &amp; Refund</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingAction({
+                          type: 'resolve-dispute',
+                          order,
+                          resolution: 'release',
+                          note: disputeNotes[order.id] || '',
+                        })
+                      }
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-extrabold text-[#0A0A0A] bg-[#C8FF00] border border-[#C8FF00] rounded-lg hover:bg-[#B9EE00] cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Resolve &amp; Release</span>
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </section>
         ) : (
           <section className="mt-6 bg-[#141414] border border-white/15 rounded-xl overflow-hidden">
             {displayedOrders.length === 0 ? (
@@ -1127,44 +1308,81 @@ export function AdminDashboard() {
                       <th className="px-5 py-3.5">Date</th>
                       <th className="px-5 py-3.5 text-right">Amount</th>
                       <th className="px-5 py-3.5">Status</th>
+                      <th className="px-5 py-3.5 text-right">Escrow Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
-                    {displayedOrders.map((order) => (
-                      <tr key={order.id} className="hover:bg-white/[0.03]">
-                        <td className="px-5 py-4 text-xs font-extrabold text-[#C8FF00] tabular-nums whitespace-nowrap">
-                          #{order.id.slice(-8).toUpperCase()}
-                        </td>
-                        <td className="px-5 py-4">
-                          <p className="font-bold text-[#F7F5F0]">{order.buyerName}</p>
-                          <p className="text-xs text-[#737373]">{order.buyerEmail}</p>
-                        </td>
-                        <td className="px-5 py-4 text-xs text-[#D4D4D4]">
-                          {Array.from(new Set(order.items.map((i) => i.storeName))).join(', ')}
-                        </td>
-                        <td className="px-5 py-4 text-xs text-[#A3A3A3] whitespace-nowrap">
-                          {formatOrderDate(order.createdAt)}
-                        </td>
-                        <td className="px-5 py-4 text-right font-extrabold text-[#F7F5F0] tabular-nums whitespace-nowrap">
-                          {formatNaira(order.totalAmount)}
-                        </td>
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex px-2.5 py-0.5 text-[11px] font-bold rounded capitalize ${
-                              order.status === 'completed'
-                                ? 'bg-[#C8FF00] text-[#0A0A0A]'
-                                : order.status === 'ready'
-                                  ? 'bg-sky-200 text-[#0A0A0A]'
-                                  : order.status === 'cancelled'
-                                    ? 'bg-rose-950 text-rose-200'
-                                    : 'bg-[#FFF3CD] text-[#0A0A0A]'
-                            }`}
-                          >
-                            {order.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {displayedOrders.map((order) => {
+                      const canForceRelease =
+                        order.status === 'inspection_window' &&
+                        isInspectionWindowExpired(order.inspectionEndsAt);
+                      return (
+                        <tr key={order.id} className="hover:bg-white/[0.03]">
+                          <td className="px-5 py-4 text-xs font-extrabold text-[#C8FF00] tabular-nums whitespace-nowrap">
+                            #{order.id.slice(-8).toUpperCase()}
+                          </td>
+                          <td className="px-5 py-4">
+                            <p className="font-bold text-[#F7F5F0]">{order.buyerName}</p>
+                            <p className="text-xs text-[#737373]">{order.buyerEmail}</p>
+                          </td>
+                          <td className="px-5 py-4 text-xs text-[#D4D4D4]">
+                            {Array.from(new Set(order.items.map((i) => i.storeName))).join(', ')}
+                          </td>
+                          <td className="px-5 py-4 text-xs text-[#A3A3A3] whitespace-nowrap">
+                            {formatOrderDate(order.createdAt)}
+                          </td>
+                          <td className="px-5 py-4 text-right font-extrabold text-[#F7F5F0] tabular-nums whitespace-nowrap">
+                            {formatNaira(order.totalAmount)}
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex px-2.5 py-0.5 text-[11px] font-bold rounded capitalize ${
+                                order.status === 'completed'
+                                  ? 'bg-[#C8FF00] text-[#0A0A0A]'
+                                  : order.status === 'ready' || order.status === 'ready_for_pickup' || order.status === 'paid_held'
+                                    ? 'bg-sky-200 text-[#0A0A0A]'
+                                    : order.status === 'inspection_window'
+                                      ? 'bg-amber-200 text-[#0A0A0A]'
+                                      : order.status === 'disputed' || order.status === 'cancelled'
+                                        ? 'bg-rose-950 text-rose-200'
+                                        : order.status === 'refunded'
+                                          ? 'bg-purple-950 text-purple-200'
+                                          : 'bg-[#FFF3CD] text-[#0A0A0A]'
+                              }`}
+                            >
+                              {order.status.replace(/_/g, ' ')}
+                            </span>
+                            {order.status === 'inspection_window' && (
+                              <p className="mt-1 text-[10px] text-[#A3A3A3] inline-flex items-center gap-1 ml-1">
+                                <Timer className="w-3 h-3" />
+                                {formatRemainingTime(order.inspectionEndsAt)}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-5 py-4 text-right whitespace-nowrap">
+                            {canForceRelease ? (
+                              <button
+                                type="button"
+                                onClick={() => setPendingAction({ type: 'force-release', order })}
+                                className="min-h-[38px] px-3 py-1.5 text-xs font-extrabold bg-[#C8FF00] text-[#0A0A0A] rounded-md hover:bg-[#B9EE00] cursor-pointer"
+                              >
+                                Force Release
+                              </button>
+                            ) : order.status === 'disputed' ? (
+                              <button
+                                type="button"
+                                onClick={() => setTab('disputes')}
+                                className="min-h-[38px] px-3 py-1.5 text-xs font-bold bg-rose-950 text-rose-200 border border-rose-500/50 rounded-md hover:bg-rose-800 cursor-pointer"
+                              >
+                                Review Dispute
+                              </button>
+                            ) : (
+                              <span className="text-xs text-[#737373]">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -9,6 +9,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -16,7 +17,9 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import type {
+  AppNotification,
   DeliveryOption,
+  NotificationType,
   Order,
   OrderItem,
   OrderStatus,
@@ -26,7 +29,9 @@ import type {
   StoreStatus,
   UserProfile,
   UserRole,
+  VerificationStatus,
 } from '../types';
+import { generateHandoffPin, hashHandoffPin, INSPECTION_WINDOW_MS } from '../utils/escrow';
 import { generateId, slugify } from '../utils/format';
 import { buildSeedOrders, SEED_PRODUCTS, SEED_STORES } from '../utils/seedData';
 
@@ -400,7 +405,66 @@ export async function toggleStoreVerifiedAdmin(storeId: string, isVerified: bool
   assertDb();
   const path = `stores/${storeId}`;
   try {
-    await updateDoc(doc(db, 'stores', storeId), { isVerified: Boolean(isVerified) });
+    await updateDoc(doc(db, 'stores', storeId), {
+      isVerified: Boolean(isVerified),
+      verificationStatus: (isVerified ? 'verified' : 'unverified') as VerificationStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function setStoreVerificationStatusAdmin(
+  storeId: string,
+  ownerId: string,
+  storeName: string,
+  verificationStatus: VerificationStatus
+): Promise<void> {
+  assertDb();
+  const path = `stores/${storeId}`;
+  try {
+    await updateDoc(doc(db, 'stores', storeId), {
+      verificationStatus,
+      isVerified: verificationStatus === 'verified',
+      updatedAt: serverTimestamp(),
+    });
+
+    if (ownerId && !ownerId.startsWith('vendor-')) {
+      const label =
+        verificationStatus === 'verified'
+          ? 'Verified Store'
+          : verificationStatus === 'pending'
+            ? 'Pending Review'
+            : 'Unverified';
+      await createNotification({
+        userId: ownerId,
+        title: `Store verification: ${label}`,
+        message: `"${storeName}" is now marked as ${label} by Vara Admin.`,
+        storeId,
+        type: 'verification',
+      }).catch(() => {});
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function requestStoreVerification(storeId: string): Promise<void> {
+  assertDb();
+  const path = `stores/${storeId}`;
+  try {
+    await updateDoc(doc(db, 'stores', storeId), {
+      verificationStatus: 'pending' as VerificationStatus,
+      updatedAt: serverTimestamp(),
+    });
+    await createNotification({
+      userId: 'admin',
+      title: 'Store verification requested',
+      message: `A vendor requested verification review for store ${storeId}.`,
+      storeId,
+      type: 'verification',
+    }).catch(() => {});
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -420,7 +484,7 @@ export async function toggleStoreOpen(storeId: string, isOpen: boolean): Promise
   assertDb();
   const path = `stores/${storeId}`;
   try {
-    await updateDoc(doc(db, 'stores', storeId), { isOpen });
+    await updateDoc(doc(db, 'stores', storeId), { isOpen, updatedAt: serverTimestamp() });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -432,6 +496,8 @@ export async function createStore(input: {
   category: StoreCategory;
   description: string;
   location: string;
+  contact?: string;
+  hours?: string;
   logoUrl: string;
   bannerUrl: string;
   isApproved?: boolean;
@@ -449,21 +515,121 @@ export async function createStore(input: {
     category: input.category,
     description: input.description.trim().slice(0, 500),
     location: input.location.trim().slice(0, 160),
+    contact: (input.contact || '').trim().slice(0, 120),
+    hours: (input.hours || '').trim().slice(0, 120),
     isApproved: approved,
     isVerified: approved,
+    verificationStatus: (approved ? 'verified' : 'unverified') as VerificationStatus,
     status: (approved ? 'approved' : 'pending') as StoreStatus,
     isOpen: true,
     logoUrl: input.logoUrl.slice(0, 500),
     bannerUrl: input.bannerUrl.slice(0, 500),
     isSeed: false,
     createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   };
 
   try {
     await setDoc(doc(db, 'stores', id), payload);
-    return { ...payload, createdAt: new Date().toISOString() };
+    return { ...payload, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function createVendorStoreAndLink(
+  ownerId: string,
+  input: {
+    name: string;
+    category: StoreCategory;
+    description: string;
+    location: string;
+    contact?: string;
+    hours?: string;
+    logoUrl: string;
+    bannerUrl: string;
+  }
+): Promise<Store> {
+  assertDb();
+  const id = generateId('store');
+  const path = `stores/${id}`;
+  const slug = slugify(input.name) || id;
+  const payload = {
+    id,
+    ownerId,
+    name: input.name.trim().slice(0, 100),
+    slug,
+    category: input.category,
+    description: input.description.trim().slice(0, 500),
+    location: input.location.trim().slice(0, 160),
+    contact: (input.contact || '').trim().slice(0, 120),
+    hours: (input.hours || '').trim().slice(0, 120),
+    isApproved: false,
+    isVerified: false,
+    verificationStatus: 'unverified' as VerificationStatus,
+    status: 'pending' as StoreStatus,
+    isOpen: true,
+    logoUrl: input.logoUrl.trim().slice(0, 500),
+    bannerUrl: input.bannerUrl.trim().slice(0, 500),
+    isSeed: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'stores', id), payload);
+    batch.update(doc(db, 'users', ownerId), {
+      storeId: id,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    await createNotification({
+      userId: 'admin',
+      title: 'New vendor store submitted',
+      message: `${payload.name} was created and is waiting for approval.`,
+      storeId: id,
+      type: 'verification',
+    }).catch(() => {});
+    return { ...payload, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateVendorStoreProfile(
+  storeId: string,
+  updates: {
+    name: string;
+    category: StoreCategory;
+    description: string;
+    location: string;
+    contact?: string;
+    hours?: string;
+    logoUrl: string;
+    bannerUrl: string;
+    isOpen: boolean;
+  }
+): Promise<void> {
+  assertDb();
+  const path = `stores/${storeId}`;
+  const cleanName = updates.name.trim().slice(0, 100);
+  try {
+    await updateDoc(doc(db, 'stores', storeId), {
+      name: cleanName,
+      slug: slugify(cleanName) || storeId,
+      category: updates.category,
+      description: updates.description.trim().slice(0, 500),
+      location: updates.location.trim().slice(0, 160),
+      contact: (updates.contact || '').trim().slice(0, 120),
+      hours: (updates.hours || '').trim().slice(0, 120),
+      logoUrl: updates.logoUrl.trim().slice(0, 500),
+      bannerUrl: updates.bannerUrl.trim().slice(0, 500),
+      isOpen: Boolean(updates.isOpen),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -660,6 +826,101 @@ export async function createOrder(input: {
   }
 }
 
+export async function createEscrowTestOrder(input: {
+  buyerId: string;
+  buyerName: string;
+  buyerEmail: string;
+  buyerPhone: string;
+  items: OrderItem[];
+  deliveryOption: DeliveryOption;
+  deliveryNote: string;
+}): Promise<{ order: Order; handoffPin: string }> {
+  assertDb();
+  const id = generateId('ord');
+  const path = `orders/${id}`;
+  const safeItems = input.items.slice(0, 25).map((item) => ({
+    productId: item.productId,
+    storeId: item.storeId,
+    storeName: item.storeName.slice(0, 100),
+    name: item.name.slice(0, 120),
+    price: Number(item.price),
+    quantity: Math.max(1, Math.round(item.quantity)),
+    imageUrl: item.imageUrl.slice(0, 500),
+  }));
+  const storeIds = Array.from(new Set(safeItems.map((i) => i.storeId))).slice(0, 10);
+  const deliveryFee = input.deliveryOption === 'campus_delivery' ? 1000 : 0;
+  const itemsSubtotal = safeItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const totalAmount = itemsSubtotal + deliveryFee;
+
+  const handoffPin = generateHandoffPin();
+  const handoffPinHash = await hashHandoffPin(id, handoffPin);
+
+  const payload = {
+    id,
+    buyerId: input.buyerId,
+    buyerName: (input.buyerName || 'Vara Buyer').trim().slice(0, 120),
+    buyerEmail: input.buyerEmail.trim().toLowerCase().slice(0, 200),
+    buyerPhone: input.buyerPhone.trim().slice(0, 30),
+    items: safeItems,
+    storeIds,
+    totalAmount,
+    deliveryOption: input.deliveryOption,
+    deliveryNote: input.deliveryNote.trim().slice(0, 300),
+    paymentStatus: 'paid_simulated' as const,
+    paymentMode: 'test_mock' as const,
+    escrowStatus: 'held' as const,
+    status: 'paid_held' as OrderStatus,
+    handoffPinHash,
+    paidAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'orders', id), payload);
+    batch.set(doc(db, 'orders', id, 'private', 'handoff'), {
+      orderId: id,
+      buyerId: input.buyerId,
+      handoffPin,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    // Notify every involved store owner
+    void notifyStoreOwners(storeIds, {
+      title: `New escrow order #${id.slice(-6).toUpperCase()}`,
+      message: `${payload.buyerName} placed a test-mode escrow order (${safeItems.length} ${safeItems.length === 1 ? 'item' : 'items'}). Mark it ready for pickup when packed.`,
+      orderId: id,
+      type: 'order',
+    });
+
+    return {
+      order: {
+        ...payload,
+        paidAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+      handoffPin,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function getOrderHandoffPin(orderId: string): Promise<string | null> {
+  assertDb();
+  const path = `orders/${orderId}/private/handoff`;
+  try {
+    const snap = await getDoc(doc(db, 'orders', orderId, 'private', 'handoff'));
+    if (!snap.exists()) return null;
+    const data = snap.data() as { handoffPin?: unknown };
+    return typeof data.handoffPin === 'string' ? data.handoffPin : null;
+  } catch (error) {
+    console.warn('Could not load handoff PIN:', error);
+    return null;
+  }
+}
+
 export async function listOrdersByBuyer(buyerId: string): Promise<Order[]> {
   assertDb();
   const path = 'orders';
@@ -672,6 +933,29 @@ export async function listOrdersByBuyer(buyerId: string): Promise<Order[]> {
   }
 }
 
+export function subscribeOrdersByBuyer(
+  buyerId: string,
+  onData: (orders: Order[]) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  assertDb();
+  const path = 'orders';
+  const q = query(collection(db, path), where('buyerId', '==', buyerId), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as Order), id: d.id }))));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
+}
+
 export async function listOrdersByStore(storeId: string): Promise<Order[]> {
   assertDb();
   const path = 'orders';
@@ -682,6 +966,29 @@ export async function listOrdersByStore(storeId: string): Promise<Order[]> {
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export function subscribeOrdersByStore(
+  storeId: string,
+  onData: (orders: Order[]) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  assertDb();
+  const path = 'orders';
+  const q = query(collection(db, path), where('storeIds', 'array-contains', storeId), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as Order), id: d.id }))));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
 }
 
 export async function listAllOrdersAdmin(): Promise<Order[]> {
@@ -722,9 +1029,308 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus): P
   assertDb();
   const path = `orders/${orderId}`;
   try {
-    await updateDoc(doc(db, 'orders', orderId), { status });
+    await updateDoc(doc(db, 'orders', orderId), { status, updatedAt: serverTimestamp() });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markOrderReadyForPickup(order: Order): Promise<void> {
+  assertDb();
+  const path = `orders/${order.id}`;
+  try {
+    await updateDoc(doc(db, 'orders', order.id), {
+      status: 'ready_for_pickup' as OrderStatus,
+      readyAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    void createNotification({
+      userId: order.buyerId,
+      title: `Order #${order.id.slice(-6).toUpperCase()} ready for pickup`,
+      message: 'Your order is ready. Open Orders to view your private 6-digit handoff PIN & QR code.',
+      orderId: order.id,
+      type: 'handoff',
+    }).catch(() => {});
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function verifyOrderHandoffPin(order: Order, rawPin: string): Promise<void> {
+  assertDb();
+  const cleanPin = rawPin.trim().replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(cleanPin)) {
+    throw new Error('Enter a valid 6-digit handoff PIN.');
+  }
+  const enteredHash = await hashHandoffPin(order.id, cleanPin);
+  if (!order.handoffPinHash) {
+    throw new Error('This order does not have a handoff PIN configured.');
+  }
+  if (enteredHash !== order.handoffPinHash) {
+    throw new Error('Incorrect handoff PIN. Ask the buyer to double-check their 6-digit code.');
+  }
+  const path = `orders/${order.id}`;
+  const inspectionEndsAt = Timestamp.fromMillis(Date.now() + INSPECTION_WINDOW_MS);
+  try {
+    await updateDoc(doc(db, 'orders', order.id), {
+      status: 'inspection_window' as OrderStatus,
+      verifiedPinHash: enteredHash,
+      handoffVerifiedAt: serverTimestamp(),
+      inspectionEndsAt,
+      updatedAt: serverTimestamp(),
+    });
+    void createNotification({
+      userId: order.buyerId,
+      title: 'Handoff PIN verified — 48h inspection started',
+      message: `Order #${order.id.slice(-6).toUpperCase()} is now in its 48-hour inspection window. Confirm item OK to release funds or report an issue.`,
+      orderId: order.id,
+      type: 'handoff',
+    }).catch(() => {});
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function confirmOrderCompleteBuyer(order: Order): Promise<void> {
+  assertDb();
+  const path = `orders/${order.id}`;
+  try {
+    await updateDoc(doc(db, 'orders', order.id), {
+      status: 'completed' as OrderStatus,
+      escrowStatus: 'released',
+      completedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    void notifyStoreOwners(order.storeIds, {
+      title: `Escrow released for #${order.id.slice(-6).toUpperCase()}`,
+      message: `${order.buyerName} confirmed the item is OK and released funds.`,
+      orderId: order.id,
+      type: 'order',
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function openOrderDisputeBuyer(order: Order, reason: string): Promise<void> {
+  assertDb();
+  const cleanReason = reason.trim().slice(0, 500);
+  if (cleanReason.length < 5) {
+    throw new Error('Please describe the issue (at least 5 characters).');
+  }
+  const path = `orders/${order.id}`;
+  try {
+    await updateDoc(doc(db, 'orders', order.id), {
+      status: 'disputed' as OrderStatus,
+      escrowStatus: 'disputed',
+      disputeReason: cleanReason,
+      disputedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    void Promise.all([
+      createNotification({
+        userId: 'admin',
+        title: `Dispute opened on #${order.id.slice(-6).toUpperCase()}`,
+        message: `${order.buyerName}: "${cleanReason.slice(0, 140)}"`,
+        orderId: order.id,
+        type: 'dispute',
+      }).catch(() => {}),
+      notifyStoreOwners(order.storeIds, {
+        title: `Dispute opened on #${order.id.slice(-6).toUpperCase()}`,
+        message: 'Escrow release is paused while Vara Admin reviews this order.',
+        orderId: order.id,
+        type: 'dispute',
+      }),
+    ]);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function resolveOrderDisputeAdmin(
+  order: Order,
+  resolution: 'release' | 'refund',
+  note = ''
+): Promise<void> {
+  assertDb();
+  const path = `orders/${order.id}`;
+  const cleanNote = note.trim().slice(0, 300);
+  const nextStatus: OrderStatus = resolution === 'release' ? 'completed' : 'refunded';
+  const nextEscrow = resolution === 'release' ? 'released' : 'refunded';
+  try {
+    await updateDoc(doc(db, 'orders', order.id), {
+      status: nextStatus,
+      escrowStatus: nextEscrow,
+      resolvedAt: serverTimestamp(),
+      ...(resolution === 'release' ? { completedAt: serverTimestamp() } : {}),
+      ...(cleanNote ? { resolutionNote: cleanNote } : {}),
+      updatedAt: serverTimestamp(),
+    });
+    const summary =
+      resolution === 'release'
+        ? `Dispute resolved: escrow released to seller${cleanNote ? ` — ${cleanNote}` : ''}.`
+        : `Dispute resolved: order refunded to buyer${cleanNote ? ` — ${cleanNote}` : ''}.`;
+    void Promise.all([
+      createNotification({
+        userId: order.buyerId,
+        title: `Dispute resolved (#${order.id.slice(-6).toUpperCase()})`,
+        message: summary,
+        orderId: order.id,
+        type: 'dispute',
+      }).catch(() => {}),
+      notifyStoreOwners(order.storeIds, {
+        title: `Dispute resolved (#${order.id.slice(-6).toUpperCase()})`,
+        message: summary,
+        orderId: order.id,
+        type: 'dispute',
+      }),
+    ]);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function forceReleaseOrderAdmin(order: Order): Promise<void> {
+  assertDb();
+  const path = `orders/${order.id}`;
+  try {
+    await updateDoc(doc(db, 'orders', order.id), {
+      status: 'completed' as OrderStatus,
+      escrowStatus: 'released',
+      completedAt: serverTimestamp(),
+      resolvedAt: serverTimestamp(),
+      resolutionNote: 'Released by Admin after 48h inspection window.',
+      updatedAt: serverTimestamp(),
+    });
+    void Promise.all([
+      createNotification({
+        userId: order.buyerId,
+        title: `Order #${order.id.slice(-6).toUpperCase()} completed`,
+        message: 'The 48-hour inspection window ended and escrow funds were released.',
+        orderId: order.id,
+        type: 'order',
+      }).catch(() => {}),
+      notifyStoreOwners(order.storeIds, {
+        title: `Escrow released (#${order.id.slice(-6).toUpperCase()})`,
+        message: 'Admin released escrow funds after the 48-hour inspection window.',
+        orderId: order.id,
+        type: 'order',
+      }),
+    ]);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ------------------------------------------------------------------
+// Notifications
+// ------------------------------------------------------------------
+export async function createNotification(input: {
+  userId: string;
+  title: string;
+  message: string;
+  orderId?: string | null;
+  storeId?: string | null;
+  type?: NotificationType;
+}): Promise<void> {
+  assertDb();
+  if (!input.userId) return;
+  const id = generateId('notif');
+  const payload = {
+    id,
+    userId: input.userId,
+    title: input.title.trim().slice(0, 120),
+    message: input.message.trim().slice(0, 400),
+    orderId: input.orderId ?? null,
+    storeId: input.storeId ?? null,
+    type: (input.type ?? 'system') as NotificationType,
+    read: false,
+    createdAt: serverTimestamp(),
+  };
+  await setDoc(doc(db, 'notifications', id), payload);
+}
+
+async function notifyStoreOwners(
+  storeIds: string[],
+  input: {
+    title: string;
+    message: string;
+    orderId?: string | null;
+    type?: NotificationType;
+  }
+): Promise<void> {
+  const uniqueIds = Array.from(new Set(storeIds)).slice(0, 10);
+  await Promise.all(
+    uniqueIds.map(async (sid) => {
+      try {
+        const snap = await getDoc(doc(db, 'stores', sid));
+        if (!snap.exists()) return;
+        const ownerId = (snap.data() as { ownerId?: string }).ownerId;
+        if (!ownerId || ownerId.startsWith('vendor-')) return;
+        await createNotification({
+          userId: ownerId,
+          storeId: sid,
+          orderId: input.orderId ?? null,
+          title: input.title,
+          message: input.message,
+          type: input.type ?? 'order',
+        });
+      } catch {
+        // Never fail core order mutation because of a secondary notification lookup
+      }
+    })
+  );
+}
+
+export function subscribeNotifications(
+  userId: string,
+  includeAdminChannel: boolean,
+  onData: (items: AppNotification[]) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  assertDb();
+  const path = 'notifications';
+  const q = includeAdminChannel
+    ? query(collection(db, path), where('userId', 'in', [userId, 'admin']), limit(60))
+    : query(collection(db, path), where('userId', '==', userId), limit(60));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(
+        sortByCreatedDesc(snap.docs.map((d) => ({ ...(d.data() as AppNotification), id: d.id })))
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function markNotificationRead(notificationId: string): Promise<void> {
+  assertDb();
+  try {
+    await updateDoc(doc(db, 'notifications', notificationId), { read: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `notifications/${notificationId}`);
+  }
+}
+
+export async function markAllNotificationsRead(items: AppNotification[]): Promise<void> {
+  assertDb();
+  const unread = items.filter((n) => !n.read).slice(0, 450);
+  if (unread.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    for (const item of unread) {
+      batch.update(doc(db, 'notifications', item.id), { read: true });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'notifications');
   }
 }
 

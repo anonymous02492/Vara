@@ -4,11 +4,28 @@ export type StoreCategory = 'Gadgets' | 'Cosmetics' | 'Services';
 
 export type StoreStatus = 'pending' | 'approved' | 'suspended';
 
-export type OrderStatus = 'pending' | 'ready' | 'completed' | 'cancelled';
+export type VerificationStatus = 'unverified' | 'pending' | 'verified';
+
+export type OrderStatus =
+  | 'pending'
+  | 'paid_held'
+  | 'ready'
+  | 'ready_for_pickup'
+  | 'inspection_window'
+  | 'completed'
+  | 'disputed'
+  | 'refunded'
+  | 'cancelled';
+
+export type EscrowStatus = 'held' | 'released' | 'refunded' | 'disputed';
 
 export type DeliveryOption = 'pickup' | 'campus_delivery';
 
-export type PaymentStatus = 'paid_simulated' | 'pending';
+export type PaymentStatus = 'paid_simulated' | 'pending' | 'paid_live';
+
+export type PaymentMode = 'test_mock' | 'paystack';
+
+export type NotificationType = 'order' | 'handoff' | 'dispute' | 'verification' | 'system';
 
 export interface UserProfile {
   uid: string;
@@ -31,8 +48,11 @@ export interface Store {
   category: StoreCategory;
   description: string;
   location: string;
+  contact?: string;
+  hours?: string;
   isApproved: boolean;
   isVerified?: boolean;
+  verificationStatus?: VerificationStatus;
   status?: StoreStatus;
   isOpen: boolean;
   logoUrl: string;
@@ -40,6 +60,7 @@ export interface Store {
   isSeed?: boolean;
   tag?: string;
   createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface Product {
@@ -80,7 +101,40 @@ export interface Order {
   deliveryOption: DeliveryOption;
   deliveryNote: string;
   paymentStatus: PaymentStatus;
+  paymentMode?: PaymentMode;
+  escrowStatus?: EscrowStatus;
   status: OrderStatus;
+  handoffPinHash?: string;
+  verifiedPinHash?: string;
+  paidAt?: unknown;
+  readyAt?: unknown;
+  handoffVerifiedAt?: unknown;
+  inspectionEndsAt?: unknown;
+  completedAt?: unknown;
+  disputeReason?: string;
+  disputedAt?: unknown;
+  resolvedAt?: unknown;
+  resolutionNote?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface OrderHandoffSecret {
+  orderId: string;
+  buyerId: string;
+  handoffPin: string;
+  createdAt?: unknown;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  orderId?: string | null;
+  storeId?: string | null;
+  type?: NotificationType;
+  read: boolean;
   createdAt?: unknown;
 }
 

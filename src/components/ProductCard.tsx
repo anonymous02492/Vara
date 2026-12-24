@@ -2,6 +2,7 @@ import { Check, Plus } from 'lucide-react';
 import type { Product } from '../types';
 import { formatNaira } from '../utils/format';
 import { SafeImage } from './SafeImage';
+import { VerifiedStoreBadge } from './VerifiedStoreBadge';
 
 interface ProductCardProps {
   product: Product;
@@ -11,6 +12,7 @@ interface ProductCardProps {
   isSelected?: boolean;
   onToggleSelect?: (product: Product) => void;
   showSeedBadge?: boolean;
+  isStoreVerified?: boolean;
 }
 
 export function ProductCard({
@@ -21,6 +23,7 @@ export function ProductCard({
   isSelected = false,
   onToggleSelect,
   showSeedBadge = false,
+  isStoreVerified = false,
 }: ProductCardProps) {
   const outOfStock = !product.isAvailable || product.stock <= 0;
 
@@ -119,8 +122,9 @@ export function ProductCard({
           isSelected ? 'bg-emerald-500/5' : 'bg-white'
         }`}
       >
-        <div className="flex items-center gap-1.5 text-xs font-medium text-[#525252] min-w-0">
-          <span className="truncate">{product.storeName}</span>
+        <div className="flex items-center gap-1.5 text-xs font-medium text-[#525252] min-w-0 flex-wrap">
+          <span className="truncate font-semibold text-[#3F3F46]">{product.storeName}</span>
+          {isStoreVerified && <VerifiedStoreBadge compact />}
           <span aria-hidden="true">·</span>
           <span className="shrink-0 font-semibold text-[#0D0D0D]">
             {product.category === 'Cosmetics' ? 'Skincare' : product.category}

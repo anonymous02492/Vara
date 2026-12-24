@@ -32,7 +32,7 @@
     },
     "Store": {
       "title": "Store",
-      "description": "Verified, pending, or suspended seller storefront or independent studio.",
+      "description": "Verified, pending, unverified, or suspended seller storefront or independent studio.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -42,15 +42,19 @@
         "category": { "type": "string", "enum": ["Gadgets", "Cosmetics", "Services"] },
         "description": { "type": "string", "minLength": 5, "maxLength": 500 },
         "location": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "contact": { "type": "string", "maxLength": 120 },
+        "hours": { "type": "string", "maxLength": 120 },
         "isApproved": { "type": "boolean" },
         "isVerified": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified"] },
         "status": { "type": "string", "enum": ["pending", "approved", "suspended"] },
         "isOpen": { "type": "boolean" },
         "logoUrl": { "type": "string", "maxLength": 500 },
         "bannerUrl": { "type": "string", "maxLength": 500 },
         "isSeed": { "type": "boolean" },
         "tag": { "type": "string", "maxLength": 24 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ownerId", "name", "slug", "category", "description", "location", "isApproved", "isOpen", "logoUrl", "bannerUrl", "createdAt"]
     },
@@ -77,7 +81,7 @@
     },
     "Order": {
       "title": "Order",
-      "description": "Multi-seller order containing top-level storeIds array for vendor queries.",
+      "description": "Multi-seller escrow order containing top-level storeIds array and SHA-256 handoffPinHash.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -90,11 +94,57 @@
         "totalAmount": { "type": "number" },
         "deliveryOption": { "type": "string", "enum": ["pickup", "campus_delivery"] },
         "deliveryNote": { "type": "string", "maxLength": 300 },
-        "paymentStatus": { "type": "string", "enum": ["paid_simulated", "pending"] },
-        "status": { "type": "string", "enum": ["pending", "ready", "completed", "cancelled"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "paymentStatus": { "type": "string", "enum": ["paid_simulated", "pending", "paid_live"] },
+        "paymentMode": { "type": "string", "enum": ["test_mock", "paystack"] },
+        "escrowStatus": { "type": "string", "enum": ["held", "released", "refunded", "disputed"] },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid_held", "ready", "ready_for_pickup", "inspection_window", "completed", "disputed", "refunded", "cancelled"]
+        },
+        "handoffPinHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "verifiedPinHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "readyAt": { "type": "string", "format": "date-time" },
+        "handoffVerifiedAt": { "type": "string", "format": "date-time" },
+        "inspectionEndsAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "disputeReason": { "type": "string", "maxLength": 500 },
+        "disputedAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" },
+        "resolutionNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "buyerId", "buyerName", "buyerEmail", "buyerPhone", "items", "storeIds", "totalAmount", "deliveryOption", "deliveryNote", "paymentStatus", "status", "createdAt"]
+    },
+    "OrderHandoffSecret": {
+      "title": "OrderHandoffSecret",
+      "description": "Isolated 6-digit handoff PIN readable strictly by the order's buyerId and admins.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "handoffPin": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "buyerId", "handoffPin", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification delivered to a user UID or 'admin' for shared dispute alerts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["order", "handoff", "dispute", "verification", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "message", "read", "createdAt"]
     }
   },
   "firestore": {
@@ -108,7 +158,7 @@
     },
     "/stores/{storeId}": {
       "schema": { "$ref": "Store" },
-      "description": "Registered seller storefronts and independent studios."
+      "description": "Registered seller storefronts and independent studios with admin-controlled verificationStatus."
     },
     "/products/{productId}": {
       "schema": { "$ref": "Product" },
@@ -116,7 +166,15 @@
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "Order" },
-      "description": "Multi-seller orders indexed by buyerId and storeIds."
+      "description": "Multi-seller escrow orders indexed by buyerId and storeIds."
+    },
+    "/orders/{orderId}/private/handoff": {
+      "schema": { "$ref": "OrderHandoffSecret" },
+      "description": "Plaintext 6-digit handoff PIN isolated strictly to buyerId and admins."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "Notification" },
+      "description": "In-app notifications for buyers, vendors, and admins."
     }
   }
 }
